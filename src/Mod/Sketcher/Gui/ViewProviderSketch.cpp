@@ -83,6 +83,7 @@
 #include "EditDatumDialog.h"
 #include "EditTextDialog.h"
 #include "EditModeCoinManager.h"
+#include "SketchViewOrientation.h"
 #include "SnapManager.h"
 #include "StyleParameters.h"
 #include "TaskDlgEditSketch.h"
@@ -4681,13 +4682,20 @@ void ViewProviderSketch::setEditViewer(Gui::View3DInventorViewer* viewer, int Mo
         editSubName.resize(dot - editSubName.c_str() + 1);
 
     Base::Placement plm = getEditingPlacement();
-    Base::Rotation tmp(plm.getRotation());
-
-    SbRotation rot((float)tmp[0], (float)tmp[1], (float)tmp[2], (float)tmp[3]);
+    SoCamera* camera = viewer->getSoRenderManager()->getCamera();
+    Base::Rotation targetRotation = computeSketchViewRotation(
+        plm.getRotation(),
+        Base::convertTo<Base::Rotation>(camera->orientation.getValue())
+    );
+    SbRotation rot(
+        static_cast<float>(targetRotation[0]),
+        static_cast<float>(targetRotation[1]),
+        static_cast<float>(targetRotation[2]),
+        static_cast<float>(targetRotation[3])
+    );
 
     // Will the sketch be visible from the new position (#0000957)?
     //
-    SoCamera* camera = viewer->getSoRenderManager()->getCamera();
     SbVec3f curdir;// current view direction
     camera->orientation.getValue().multVec(SbVec3f(0, 0, -1), curdir);
     SbVec3f plnpos = Base::convertTo<SbVec3f>(plm.getPosition());

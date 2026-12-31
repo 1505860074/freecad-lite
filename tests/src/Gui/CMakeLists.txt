@@ -31,6 +31,7 @@ add_executable(Gui_tests_run
         NavigationStyleWheelTest.cpp
         RotationCenterResolverTest.cpp
         SelectionTest.cpp
+        SketchViewOrientationTest.cpp
         SoMouseWheelEventTest.cpp
 )
 

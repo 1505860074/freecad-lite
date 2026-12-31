@@ -164,6 +164,7 @@ SET(SketcherGui_SRCS
     SketchRectangularArrayDialog.cpp
     SketcherRegularPolygonDialog.h
     SketcherRegularPolygonDialog.cpp
+    SketchViewOrientation.h
     SnapManager.cpp
     SnapManager.h
     StyleParameters.h
