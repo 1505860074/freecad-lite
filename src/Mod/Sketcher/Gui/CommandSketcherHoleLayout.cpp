@@ -37,9 +37,12 @@
 #include <Inventor/nodes/SoMaterial.h>
 #include <Inventor/nodes/SoSeparator.h>
 #include <Inventor/nodes/SoShapeHints.h>
+#include <Inventor/nodes/SoTransform.h>
 
 #include <App/Document.h>
+#include <Base/Converter.h>
 #include <Base/Exception.h>
+#include <Base/Placement.h>
 #include <Gui/Application.h>
 #include <Gui/BitmapFactory.h>
 #include <Gui/Command.h>
@@ -47,6 +50,7 @@
 #include <Gui/MainWindow.h>
 #include <Gui/Notifications.h>
 #include <Gui/Selection/Selection.h>
+#include <Gui/Utilities.h>
 #include <Gui/View3DInventor.h>
 #include <Gui/View3DInventorViewer.h>
 #include <Mod/Part/App/Geometry.h>
@@ -684,6 +688,15 @@ private:
         overlay->renderCaching = SoSeparator::OFF;
         overlay->boundingBoxCaching = SoSeparator::OFF;
         overlay->setName("AdaptiveLighteningHolesOverlay");
+
+        // The overlay is attached to the sketch view-provider root, outside the
+        // edit-mode root that carries the sketch placement. Apply the same
+        // editing placement so previews line up with the sketch geometry.
+        auto* placement = new SoTransform();
+        placement->setMatrix(
+            Base::convertTo<SbMatrix>(sketchgui->getEditingPlacement().toMatrix())
+        );
+        overlay->addChild(placement);
         sketchgui->addNodeToRoot(overlay);
 
         if (widget) {

@@ -33,6 +33,7 @@
 #include <Base/Exception.h>
 #include <Base/UnitsApi.h>
 
+#include <Mod/Sketcher/App/GeometryFacade.h>
 #include <Mod/Sketcher/App/SketchObject.h>
 
 #include "EditModeCoinManagerParameters.h"
@@ -70,6 +71,12 @@ void EditModeInformationOverlayCoinConverter::convert(const Part::Geometry* geom
     if (geometry->is<Part::GeomBSplineCurve>()) {
         if (geoid < 0) {
             return;
+        }
+        if (geometry->hasExtension(Sketcher::SketchGeometryExtension::getClassTypeId())) {
+            const auto facade = Sketcher::GeometryFacade::getFacade(geometry);
+            if (facade && facade->isBSplineInfoHidden()) {
+                return;
+            }
         }
         calculate<CalculationType::BSplineDegree>(geometry, geoid);
         calculate<CalculationType::BSplineControlPolygon>(geometry, geoid);

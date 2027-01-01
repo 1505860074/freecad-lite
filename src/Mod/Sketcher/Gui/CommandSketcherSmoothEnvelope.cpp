@@ -29,9 +29,12 @@
 #include <Inventor/nodes/SoDrawStyle.h>
 #include <Inventor/nodes/SoLineSet.h>
 #include <Inventor/nodes/SoSeparator.h>
+#include <Inventor/nodes/SoTransform.h>
 
 #include <App/Document.h>
+#include <Base/Converter.h>
 #include <Base/Exception.h>
+#include <Base/Placement.h>
 #include <Gui/Application.h>
 #include <Gui/Command.h>
 #include <Gui/Document.h>
@@ -39,6 +42,7 @@
 #include <Gui/Notifications.h>
 #include <Gui/Selection/Selection.h>
 #include <Gui/Selection/SelectionObject.h>
+#include <Gui/Utilities.h>
 #include <Mod/Part/App/Geometry.h>
 #include <Mod/Sketcher/App/SketchObject.h>
 #include <Mod/Sketcher/App/SmoothEnvelope.h>
@@ -187,6 +191,13 @@ private:
         previewNode->renderCaching = SoSeparator::OFF;
         previewNode->setName("SmoothHoleEnvelopePreview");
         previewNode->ref();
+
+        // The preview node is attached to the sketch view-provider root, outside
+        // the edit-mode root that carries the sketch placement. Apply the same
+        // editing placement so the preview lines up with the sketch geometry.
+        auto* placement = new SoTransform();
+        placement->setMatrix(Base::convertTo<SbMatrix>(vp->getEditingPlacement().toMatrix()));
+        previewNode->addChild(placement);
 
         auto* color = new SoBaseColor();
         color->rgb.setValue(0.05F, 0.85F, 0.95F);

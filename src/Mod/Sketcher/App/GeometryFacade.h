@@ -209,6 +209,15 @@ public:
         this->setGeometryMode(GeometryMode::Construction, construction);
     }
 
+    bool isBSplineInfoHidden() const
+    {
+        return this->testGeometryMode(GeometryMode::BSplineInfoHidden);
+    }
+    void setBSplineInfoHidden(bool hidden = true)
+    {
+        this->setGeometryMode(GeometryMode::BSplineInfoHidden, hidden);
+    }
+
     bool isInternalAligned() const
     {
         return this->getInternalType() != InternalType::None;

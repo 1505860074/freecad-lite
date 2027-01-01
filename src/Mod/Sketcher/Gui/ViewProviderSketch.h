@@ -562,6 +562,8 @@ public:
     //@{
     void addNodeToRoot(SoSeparator* node);
     void removeNodeFromRoot(SoSeparator* node);
+    /// placement used to render the sketch while in edit mode
+    Base::Placement getEditingPlacement() const;
     //@}
 
     bool isConstructionMode() const;
@@ -978,8 +980,6 @@ private:
     const GeoList getGeoList() const;
 
     GeoListFacade getGeoListFacade() const;
-
-    Base::Placement getEditingPlacement() const;
 
     std::unique_ptr<SoRayPickAction> getRayPickAction() const;
 
