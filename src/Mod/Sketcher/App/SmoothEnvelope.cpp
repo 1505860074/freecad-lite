@@ -2265,7 +2265,9 @@ std::unique_ptr<Part::GeomBSplineCurve> makeOpenSpline(
     }
     if (pts.size() > 2) {
         pts = simplifyOpen(pts, fitTol);
-        for (int attempt = 0; pts.size() > 160 && attempt < 8; ++attempt) {
+        // Keep enough points that simplification never cuts noticeably inside
+        // the clearance envelope; only coarsen for impractically large inputs.
+        for (int attempt = 0; pts.size() > 400 && attempt < 8; ++attempt) {
             pts = simplifyOpen(pts, fitTol * std::pow(2.0, attempt + 1));
         }
     }
@@ -2659,15 +2661,7 @@ bool validateOutputContour(
         for (const auto& hole : holes) {
             const double dd = pointPolylineDistance(pt, hole, true);
             if (dd < required) {
-                double nearestEndpoint = std::numeric_limits<double>::infinity();
-                for (const auto& gp : guideEndpoints) {
-                    nearestEndpoint = std::min(nearestEndpoint, dist(pt, gp));
-                }
-                error = "The generated contour is closer than the offset distance to a hole (idx "
-                    + std::to_string(i) + "/" + std::to_string(preview.size()) + " pt ("
-                    + std::to_string(pt.x) + ", " + std::to_string(pt.y) + ") clearance "
-                    + std::to_string(dd) + " required " + std::to_string(required)
-                    + " endpointDist " + std::to_string(nearestEndpoint) + ")";
+                error = "The generated contour is closer than the offset distance to a hole.";
                 return false;
             }
         }
