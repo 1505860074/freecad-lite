@@ -36,12 +36,13 @@ endif ()
 
 include(GNUInstallDirs)
 set(CLIPPER2_INC_FOLDER ${PROJECT_SOURCE_DIR}/Clipper2Lib/include/clipper2)
-configure_file(clipper.version.in 
-  ${CLIPPER2_INC_FOLDER}/clipper.version.h NEWLINE_STYLE UNIX)
+set(CLIPPER2_GEN_INC_FOLDER ${CMAKE_CURRENT_BINARY_DIR}/include/clipper2)
+configure_file(clipper.version.in
+  ${CLIPPER2_GEN_INC_FOLDER}/clipper.version.h NEWLINE_STYLE UNIX)
 
 set(CLIPPER2_INC
   ${CLIPPER2_INC_FOLDER}/clipper.h
-  ${CLIPPER2_INC_FOLDER}/clipper.version.h
+  ${CLIPPER2_GEN_INC_FOLDER}/clipper.version.h
   ${CLIPPER2_INC_FOLDER}/clipper.core.h
   ${CLIPPER2_INC_FOLDER}/clipper.engine.h
   ${CLIPPER2_INC_FOLDER}/clipper.export.h
@@ -73,6 +74,7 @@ if (NOT (CLIPPER2_USINGZ STREQUAL "ONLY"))
 
   target_include_directories(
     Clipper2 PUBLIC 
+      $<BUILD_INTERFACE:${CMAKE_CURRENT_BINARY_DIR}/include>
       $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/Clipper2Lib/include>
       $<INSTALL_INTERFACE:include>
   )
@@ -98,6 +100,7 @@ if (NOT (CLIPPER2_USINGZ STREQUAL "OFF"))
   )
   target_include_directories(
     Clipper2Z PUBLIC 
+      $<BUILD_INTERFACE:${CMAKE_CURRENT_BINARY_DIR}/include>
       $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/Clipper2Lib/include>
       $<INSTALL_INTERFACE:include>
   )
