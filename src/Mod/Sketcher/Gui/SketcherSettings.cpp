@@ -132,6 +132,7 @@ void SketcherSettings::saveSettings()
     ui->checkBoxNotifyConstraintSubstitutions->onSave();
     ui->checkBoxAutoRemoveRedundants->onSave();
     ui->checkBoxAutoDeactivateRedundants->onSave();
+    ui->checkBoxProtectExistingGeometry->onSave();
     ui->checkBoxUnifiedCoincident->onSave();
     ui->checkBoxHorVerAuto->onSave();
     ui->checkBoxLineGroup->onSave();
@@ -212,6 +213,7 @@ void SketcherSettings::loadSettings()
     ui->checkBoxNotifyConstraintSubstitutions->onRestore();
     ui->checkBoxAutoRemoveRedundants->onRestore();
     ui->checkBoxAutoDeactivateRedundants->onRestore();
+    ui->checkBoxProtectExistingGeometry->onRestore();
     ui->checkBoxUnifiedCoincident->onRestore();
     setProperty("checkBoxUnifiedCoincident", ui->checkBoxUnifiedCoincident->isChecked());
     ui->checkBoxHorVerAuto->onRestore();

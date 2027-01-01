@@ -817,6 +817,128 @@ TEST_F(SketchObjectTest, testReverseAngleConstraintToSupplementaryExpressionFunc
     EXPECT_EQ(std::string("atan(0.03)"), getObject()->getConstraintExpression(id));
 }
 
+TEST_F(SketchObjectTest, testTemporaryFixedGeometryKeepsExistingLineInPlace)
+{
+    // Arrange
+    auto* obj = getObject();
+
+    auto oldLine = std::make_unique<Part::GeomLineSegment>();
+    oldLine->setPoints(Base::Vector3d(0.0, 0.0, 0.0), Base::Vector3d(10.0, 0.0, 0.0));
+    const int oldLineId = obj->addGeometry(std::move(oldLine));
+
+    auto newLine = std::make_unique<Part::GeomLineSegment>();
+    newLine->setPoints(Base::Vector3d(0.0, 0.1, 0.0), Base::Vector3d(10.0, 0.1, 0.0));
+    const int newLineId = obj->addGeometry(std::move(newLine));
+
+    auto coincident = std::make_unique<Sketcher::Constraint>();
+    coincident->Type = Sketcher::Coincident;
+    coincident->First = newLineId;
+    coincident->FirstPos = Sketcher::PointPos::start;
+    coincident->Second = oldLineId;
+    coincident->SecondPos = Sketcher::PointPos::start;
+    obj->addConstraint(std::move(coincident));
+
+    auto horizontal = std::make_unique<Sketcher::Constraint>();
+    horizontal->Type = Sketcher::Horizontal;
+    horizontal->First = newLineId;
+    horizontal->FirstPos = Sketcher::PointPos::none;
+    obj->addConstraint(std::move(horizontal));
+
+    // Act
+    obj->setTemporaryFixedGeometry(std::vector<int> {oldLineId});
+    const auto result = obj->solve();
+
+    // Assert
+    EXPECT_EQ(result, Sketcher::SketchSolveStatus::Success);
+    EXPECT_FALSE(obj->getLastHasRedundancies());
+    EXPECT_FALSE(obj->getLastHasConflicts());
+
+    const auto* oldGeometry = obj->getGeometry<Part::GeomLineSegment>(oldLineId);
+    ASSERT_NE(oldGeometry, nullptr);
+    EXPECT_NEAR(oldGeometry->getStartPoint().x, 0.0, 1e-9);
+    EXPECT_NEAR(oldGeometry->getStartPoint().y, 0.0, 1e-9);
+    EXPECT_NEAR(oldGeometry->getEndPoint().x, 10.0, 1e-9);
+    EXPECT_NEAR(oldGeometry->getEndPoint().y, 0.0, 1e-9);
+
+    const auto* newGeometry = obj->getGeometry<Part::GeomLineSegment>(newLineId);
+    ASSERT_NE(newGeometry, nullptr);
+    EXPECT_NEAR(newGeometry->getStartPoint().x, 0.0, 1e-7);
+    EXPECT_NEAR(newGeometry->getStartPoint().y, 0.0, 1e-7);
+    EXPECT_NEAR(newGeometry->getEndPoint().x, 10.0, 1e-7);
+    EXPECT_NEAR(newGeometry->getEndPoint().y, 0.0, 1e-7);
+
+    obj->clearTemporaryFixedGeometry();
+    const auto refreshResult = obj->solve(false);
+    EXPECT_EQ(refreshResult, Sketcher::SketchSolveStatus::Success);
+    EXPECT_EQ(obj->getLastDoF(), 5);
+    EXPECT_FALSE(obj->getLastHasRedundancies());
+    EXPECT_FALSE(obj->getLastHasConflicts());
+}
+
+TEST_F(SketchObjectTest, testTemporaryFixedGeometryKeepsConstrainedExistingLineInPlace)
+{
+    // Arrange
+    auto* obj = getObject();
+
+    auto oldLine = std::make_unique<Part::GeomLineSegment>();
+    oldLine->setPoints(Base::Vector3d(1.0, 2.0, 0.0), Base::Vector3d(5.0, 2.0, 0.0));
+    const int oldLineId = obj->addGeometry(std::move(oldLine));
+
+    auto oldHorizontal = std::make_unique<Sketcher::Constraint>();
+    oldHorizontal->Type = Sketcher::Horizontal;
+    oldHorizontal->First = oldLineId;
+    oldHorizontal->FirstPos = Sketcher::PointPos::none;
+    obj->addConstraint(std::move(oldHorizontal));
+
+    auto newLine = std::make_unique<Part::GeomLineSegment>();
+    newLine->setPoints(Base::Vector3d(1.0, 2.1, 0.0), Base::Vector3d(5.0, 2.1, 0.0));
+    const int newLineId = obj->addGeometry(std::move(newLine));
+
+    auto coincident = std::make_unique<Sketcher::Constraint>();
+    coincident->Type = Sketcher::Coincident;
+    coincident->First = newLineId;
+    coincident->FirstPos = Sketcher::PointPos::start;
+    coincident->Second = oldLineId;
+    coincident->SecondPos = Sketcher::PointPos::start;
+    obj->addConstraint(std::move(coincident));
+
+    auto newHorizontal = std::make_unique<Sketcher::Constraint>();
+    newHorizontal->Type = Sketcher::Horizontal;
+    newHorizontal->First = newLineId;
+    newHorizontal->FirstPos = Sketcher::PointPos::none;
+    obj->addConstraint(std::move(newHorizontal));
+
+    // Act
+    obj->setTemporaryFixedGeometry(std::vector<int> {oldLineId});
+    const auto result = obj->solve();
+
+    // Assert
+    EXPECT_EQ(result, Sketcher::SketchSolveStatus::Success);
+    EXPECT_FALSE(obj->getLastHasRedundancies());
+    EXPECT_FALSE(obj->getLastHasConflicts());
+
+    const auto* oldGeometry = obj->getGeometry<Part::GeomLineSegment>(oldLineId);
+    ASSERT_NE(oldGeometry, nullptr);
+    EXPECT_NEAR(oldGeometry->getStartPoint().x, 1.0, 1e-9);
+    EXPECT_NEAR(oldGeometry->getStartPoint().y, 2.0, 1e-9);
+    EXPECT_NEAR(oldGeometry->getEndPoint().x, 5.0, 1e-9);
+    EXPECT_NEAR(oldGeometry->getEndPoint().y, 2.0, 1e-9);
+
+    const auto* newGeometry = obj->getGeometry<Part::GeomLineSegment>(newLineId);
+    ASSERT_NE(newGeometry, nullptr);
+    EXPECT_NEAR(newGeometry->getStartPoint().x, 1.0, 1e-7);
+    EXPECT_NEAR(newGeometry->getStartPoint().y, 2.0, 1e-7);
+    EXPECT_NEAR(newGeometry->getEndPoint().x, 5.0, 1e-7);
+    EXPECT_NEAR(newGeometry->getEndPoint().y, 2.0, 1e-7);
+
+    obj->clearTemporaryFixedGeometry();
+    const auto refreshResult = obj->solve(false);
+    EXPECT_EQ(refreshResult, Sketcher::SketchSolveStatus::Success);
+    EXPECT_EQ(obj->getLastDoF(), 4);
+    EXPECT_FALSE(obj->getLastHasRedundancies());
+    EXPECT_FALSE(obj->getLastHasConflicts());
+}
+
 TEST_F(SketchObjectTest, testGetElementName)
 {
     // Arrange

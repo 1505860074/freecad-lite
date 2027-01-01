@@ -21,6 +21,8 @@
 
 #pragma once
 
+#include <set>
+
 #include <Base/Persistence.h>
 #include <CXX/Objects.hxx>
 #include <Mod/Part/App/TopoShape.h>
@@ -77,7 +79,8 @@ public:
     int setUpSketch(
         const std::vector<Part::Geometry*>& GeoList,
         const std::vector<Constraint*>& ConstraintList,
-        int extGeoCount = 0
+        int extGeoCount = 0,
+        const std::set<int>& temporarilyFixedGeoIds = {}
     );
     /// return the actual geometry of the sketch a TopoShape
     Part::TopoShape toShape() const;
@@ -823,6 +826,11 @@ private:
      *
      *  2) blockedGeoIds       : Geometries affected notonly by a block constraint.
      *
+     * Geometries in temporarilyFixedGeoIds are pre-fixed for this solver setup only. Constraints
+     * depending exclusively on them are skipped while adding constraints, so they do not produce
+     * redundant constraints. This allows drawing operations to keep existing geometry fixed while
+     * solving without adding document constraints.
+     *
      * This is important because 1) can be pre-fixed when creating geometry and constraints
      * before GCS::diagnose() via initSolution(). This is important because if no other constraint
      * affect the geometry, the geometry parameters won't even appear in the Jacobian, and they
@@ -836,7 +844,8 @@ private:
         const std::vector<Part::Geometry*>& internalGeoList,
         const std::vector<Constraint*>& constraintList,
         std::vector<bool>& onlyblockedGeometry,
-        std::vector<int>& blockedGeoIds
+        std::vector<int>& blockedGeoIds,
+        const std::set<int>& temporarilyFixedGeoIds
     ) const;
 
     /* This function performs a post-analysis of blocked geometries (see analyseBlockedGeometry for

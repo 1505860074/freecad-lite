@@ -21,6 +21,8 @@
 
 #pragma once
 
+#include <set>
+
 #include <App/FeaturePython.h>
 #include <App/IndexedName.h>
 #include <App/PropertyFile.h>
@@ -343,6 +345,15 @@ public:
 
     /// returns non zero if the sketch contains conflicting constraints
     int hasConflicts() const;
+
+    /** Temporarily fixes the given internal geometry indices during solver setup and solving.
+     * Their parameters are pre-fixed and constraints depending exclusively on them are skipped
+     * during the temporary solve. This does not add constraints to the document; it is used to
+     * keep existing geometry in place while drawing new geometry with auto-constraints.
+     */
+    void setTemporaryFixedGeometry(const std::vector<int>& geoIds);
+    void clearTemporaryFixedGeometry();
+
     /**
      * sets the geometry of sketchObject as the solvedsketch geometry
      * returns the DoF of such a geometry.
@@ -1213,6 +1224,9 @@ private:
     std::vector<PointPos> VertexId2PosId;
 
     Sketch solvedSketch;
+
+    /// Geometry indices temporarily treated as fixed during solver setup/solve.
+    std::set<int> temporaryFixedGeometry;
 
     /** this internal flag indicate that an operation modifying the geometry, but not the DoF of the
        sketch took place (e.g. toggle construction), so if next action is a movement of a point

@@ -73,6 +73,16 @@ void SketchObject::retrieveSolverDiagnostics()
     lastMalformedConstraints = solvedSketch.getMalformedConstraints();
 }
 
+void SketchObject::setTemporaryFixedGeometry(const std::vector<int>& geoIds)
+{
+    temporaryFixedGeometry = std::set<int>(geoIds.begin(), geoIds.end());
+}
+
+void SketchObject::clearTemporaryFixedGeometry()
+{
+    temporaryFixedGeometry.clear();
+}
+
 SketchSolveStatus SketchObject::solve(bool updateGeoAfterSolving /*=true*/)
 {
     // no need to check input data validity as this is an sketchobject managed operation.
@@ -90,7 +100,11 @@ SketchSolveStatus SketchObject::solve(bool updateGeoAfterSolving /*=true*/)
     //
     // set up a sketch (including dofs counting and diagnosing of conflicts)
     lastDoF = solvedSketch.setUpSketch(
-        getCompleteGeometry(), Constraints.getValues(), getExternalGeometryCount());
+        getCompleteGeometry(),
+        Constraints.getValues(),
+        getExternalGeometryCount(),
+        temporaryFixedGeometry
+    );
 
     // At this point we have the solver information about conflicting/redundant/over-constrained,
     // but the sketch is NOT solved. Some examples: Redundant: a vertical line, a horizontal line
@@ -774,7 +788,11 @@ int SketchObject::setVisibility(int ConstrId, bool isVisible)
 int SketchObject::setUpSketch()
 {
     lastDoF = solvedSketch.setUpSketch(
-        getCompleteGeometry(), Constraints.getValues(), getExternalGeometryCount());
+        getCompleteGeometry(),
+        Constraints.getValues(),
+        getExternalGeometryCount(),
+        temporaryFixedGeometry
+    );
 
     retrieveSolverDiagnostics();
 
@@ -796,8 +814,12 @@ int SketchObject::diagnoseAdditionalConstraints(
     std::ranges::copy(objectconstraints, back_inserter(allconstraints));
     std::ranges::copy(additionalconstraints, back_inserter(allconstraints));
 
-    lastDoF =
-        solvedSketch.setUpSketch(getCompleteGeometry(), allconstraints, getExternalGeometryCount());
+    lastDoF = solvedSketch.setUpSketch(
+        getCompleteGeometry(),
+        allconstraints,
+        getExternalGeometryCount(),
+        temporaryFixedGeometry
+    );
 
     retrieveSolverDiagnostics();
 

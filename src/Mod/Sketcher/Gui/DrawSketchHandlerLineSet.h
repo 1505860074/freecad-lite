@@ -456,6 +456,11 @@ public:
     bool releaseButton(Base::Vector2d onSketchPos) override
     {
         if (Mode == STATUS_Do || Mode == STATUS_Close) {
+            TemporaryGeometryProtection protection(
+                sketchgui ? sketchgui->getSketchObject() : nullptr,
+                true
+            );
+
             bool addedGeometry = true;
             if (SegmentMode == SEGMENT_MODE_Line) {
                 // issue the geometry
