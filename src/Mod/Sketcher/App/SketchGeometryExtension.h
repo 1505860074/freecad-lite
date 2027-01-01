@@ -61,6 +61,11 @@ enum GeometryMode
     Construction = 1,
     NumGeometryMode  // Must be the last
 };
+
+// Internal per-geometry flag stored in GeometryModeFlags. It hides the
+// green B-spline information overlay for generated curves without exposing
+// another named mode through the Python API.
+constexpr int BSplineInfoHidden = NumGeometryMode;
 }  // namespace GeometryMode
 
 class ISketchGeometryExtension
@@ -81,6 +86,15 @@ public:
 
     virtual int getGeometryLayerId() const = 0;
     virtual void setGeometryLayerId(int geolayer) = 0;
+
+    virtual bool isBSplineInfoHidden() const
+    {
+        return testGeometryMode(GeometryMode::BSplineInfoHidden);
+    }
+    virtual void setBSplineInfoHidden(bool hidden = true)
+    {
+        setGeometryMode(GeometryMode::BSplineInfoHidden, hidden);
+    }
 };
 
 class SketcherExport SketchGeometryExtension: public Part::GeometryMigrationPersistenceExtension,
@@ -131,6 +145,15 @@ public:
     void setGeometryLayerId(int geolayer) override
     {
         GeometryLayer = geolayer;
+    }
+
+    bool isBSplineInfoHidden() const override
+    {
+        return GeometryModeFlags.test(GeometryMode::BSplineInfoHidden);
+    }
+    void setBSplineInfoHidden(bool hidden = true) override
+    {
+        GeometryModeFlags.set(GeometryMode::BSplineInfoHidden, hidden);
     }
 
     constexpr static std::array<const char*, InternalType::NumInternalGeometryType> internaltype2str {

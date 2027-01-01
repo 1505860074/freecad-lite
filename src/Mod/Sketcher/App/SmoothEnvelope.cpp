@@ -2210,6 +2210,17 @@ VPath sampleCurvePolyline(const Part::GeomCurve* curve, int count)
     return out;
 }
 
+std::unique_ptr<Part::Geometry> withHiddenBSplineInfo(
+    std::unique_ptr<Part::GeomBSplineCurve> curve
+)
+{
+    std::unique_ptr<Part::Geometry> geometry(std::move(curve));
+    if (geometry) {
+        GeometryFacade::getFacade(geometry.get())->setBSplineInfoHidden(true);
+    }
+    return geometry;
+}
+
 std::unique_ptr<Part::GeomBSplineCurve> makeClosedSpline(
     VPath boundary,
     double fitTol,
@@ -3109,9 +3120,7 @@ SmoothEnvelopeResult computeSmoothEnvelope(
             previewPath.pop_back();
         }
         previewIsGuide.assign(previewPath.size(), false);
-        result.generated.push_back(
-            std::unique_ptr<Part::Geometry>(std::move(curve))
-        );
+        result.generated.push_back(withHiddenBSplineInfo(std::move(curve)));
     }
     else {
         std::vector<GuideSpan> spans;
@@ -3193,9 +3202,7 @@ SmoothEnvelopeResult computeSmoothEnvelope(
             }
             connectors[i].sample = std::move(sample);
             connectors[i].valid = true;
-            result.generated.push_back(
-                std::unique_ptr<Part::Geometry>(std::move(connector))
-            );
+            result.generated.push_back(withHiddenBSplineInfo(std::move(connector)));
         }
 
         // Assemble preview contour in the order guide0 -> connector0 -> guide1 ...

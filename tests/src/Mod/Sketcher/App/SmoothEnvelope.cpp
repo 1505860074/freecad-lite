@@ -12,6 +12,7 @@
 #include <FCConfig.h>
 
 #include <Mod/Part/App/Geometry.h>
+#include <Mod/Sketcher/App/GeometryFacade.h>
 #include <Mod/Sketcher/App/SketchObject.h>
 #include <Mod/Sketcher/App/SmoothEnvelope.h>
 
@@ -125,6 +126,7 @@ TEST_F(SketchObjectTest, smoothEnvelopeSingleCircle)
     const auto* curve = asBSpline(res.generated.front().get());
     ASSERT_NE(curve, nullptr);
     EXPECT_TRUE(curve->isPeriodic());
+    EXPECT_TRUE(GeometryFacade::getFacade(curve)->isBSplineInfoHidden());
     EXPECT_EQ(getObject()->getInternalGeometry().size(), 1U);
     EXPECT_EQ(getObject()->Constraints.getSize(), 0U);
     EXPECT_GT(res.preview.size(), 16U);
@@ -208,6 +210,7 @@ TEST_F(SketchObjectTest, smoothEnvelopeGuideEdgeExactAndTangent)
     const auto* curve = asBSpline(res.generated.front().get());
     ASSERT_NE(curve, nullptr);
     EXPECT_FALSE(curve->isPeriodic());
+    EXPECT_TRUE(GeometryFacade::getFacade(curve)->isBSplineInfoHidden());
 
     const double u0 = curve->getFirstParameter();
     const double u1 = curve->getLastParameter();
