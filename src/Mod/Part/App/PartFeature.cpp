@@ -71,6 +71,7 @@
 #include <App/ElementNamingUtils.h>
 #include <App/Placement.h>
 #include <App/Datums.h>
+#include <Base/Console.h>
 #include <Base/Exception.h>
 #include <Base/Placement.h>
 #include <Base/Rotation.h>
