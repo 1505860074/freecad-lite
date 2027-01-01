@@ -26,6 +26,7 @@
 
 
 #include <App/DocumentObjectPy.h>
+#include <Base/Console.h>
 #include <Base/PlacementPy.h>
 
 #include "AttachEnginePy.h"

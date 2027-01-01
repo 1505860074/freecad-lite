@@ -70,6 +70,7 @@
 
 #include <App/PropertyStandard.h>
 #include <App/StringHasherPy.h>
+#include <Base/Console.h>
 #include <Base/FileInfo.h>
 #include <Base/GeometryPyCXX.h>
 #include <Base/MatrixPy.h>

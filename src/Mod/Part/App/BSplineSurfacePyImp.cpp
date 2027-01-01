@@ -36,6 +36,7 @@
 
 #include <GeomFill_NSections.hxx>
 
+#include <Base/Console.h>
 #include <Base/GeometryPyCXX.h>
 #include <Base/PyWrapParseTupleAndKeywords.h>
 #include <Base/VectorPy.h>
