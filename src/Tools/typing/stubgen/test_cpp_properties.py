@@ -225,7 +225,7 @@ class CppPropertyTests(unittest.TestCase):
         self.assertEqual(
             {
                 "Shape": "Part::PropertyPartShape",
-                "ShapeMaterial": "Materials::PropertyMaterial",
+                "ShapeMaterial": "App::PropertyMaterial",
             },
             feature,
         )

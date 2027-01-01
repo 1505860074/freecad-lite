@@ -77,7 +77,7 @@ class PropertyContractsTests(unittest.TestCase):
         self.assertEqual(hidden_link.setter, "DocumentObject | None")
 
         part_shape = property_contract("Part::PropertyPartShape", full_hierarchy, catalog)
-        material = property_contract("Materials::PropertyMaterial", full_hierarchy, catalog)
+        material = property_contract("App::PropertyMaterial", full_hierarchy, catalog)
         file_included = property_contract("App::PropertyFileIncluded", full_hierarchy, catalog)
         xlink_list = property_contract("App::PropertyXLinkList", full_hierarchy, catalog)
         expression_engine = property_contract(
@@ -85,7 +85,7 @@ class PropertyContractsTests(unittest.TestCase):
         )
         aliases = {alias.name: alias.expression for alias in catalog.aliases}
         self.assertEqual("Part.Shape", part_shape.getter)
-        self.assertEqual("Materials.Material", material.getter)
+        self.assertEqual("FreeCAD.Material", material.getter)
         self.assertEqual("str", file_included.getter)
         self.assertEqual(
             "_FileInput | dict[str, str] | tuple[str | bytes, str | bytes]",

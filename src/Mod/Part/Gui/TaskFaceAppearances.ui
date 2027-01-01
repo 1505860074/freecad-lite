@@ -52,13 +52,6 @@
        </layout>
       </item>
       <item>
-       <layout class="QHBoxLayout" name="horizontalLayout_2">
-        <item>
-         <widget class="MatGui::MaterialTreeWidget" name="widgetMaterial" native="true"/>
-        </item>
-       </layout>
-      </item>
-      <item>
        <layout class="QGridLayout" name="gridLayout">
         <item row="0" column="1">
          <widget class="QPushButton" name="buttonCustomAppearance">
@@ -134,14 +127,6 @@
    </item>
   </layout>
  </widget>
- <customwidgets>
-  <customwidget>
-   <class>MatGui::MaterialTreeWidget</class>
-   <extends>QWidget</extends>
-   <header>Mod/Material/Gui/MaterialTreeWidget.h</header>
-   <container>1</container>
-  </customwidget>
- </customwidgets>
  <resources/>
  <connections/>
 </ui>

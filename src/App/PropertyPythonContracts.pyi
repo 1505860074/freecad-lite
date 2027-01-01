@@ -14,6 +14,7 @@ from collections.abc import Sequence
 from io import IOBase
 from typing import TypeAlias
 
+import FreeCAD
 from FreeCAD import Base
 from FreeCAD import DocumentObject
 
@@ -134,6 +135,12 @@ class PropertyColor:
     def get(self) -> _ColorValue: ...
 
     def set(self, value: _ColorInput) -> None: ...
+
+
+class PropertyMaterial:
+    def get(self) -> FreeCAD.Material: ...
+
+    def set(self, value: FreeCAD.Material) -> None: ...
 
 
 class PropertyExpressionEngine:

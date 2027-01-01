@@ -289,8 +289,8 @@ class DocumentObjectTypeTests(unittest.TestCase):
             if isinstance(node, ast.FunctionDef) and node.name == "ShapeMaterial"
         )
         self.assertEqual("Shape", ast.unparse(shape.returns))
-        self.assertEqual("Materials.Material", ast.unparse(shape_material.returns))
-        self.assertIn("import Materials as Materials", part_source)
+        self.assertEqual("FreeCAD.Material", ast.unparse(shape_material.returns))
+        self.assertIn("import FreeCAD as FreeCAD", part_source)
 
         sketch_object = next(
             node

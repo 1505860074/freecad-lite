@@ -3,7 +3,6 @@
 import FreeCAD
 from FreeCAD import Vector, Base, newDocument, closeDocument
 import Part
-import Materials
 
 import math
 import os
@@ -307,15 +306,14 @@ class RegressionTests(unittest.TestCase):
 
     def test_issue_34061_missing_material(self):
         """
-        34061: A shape material that is not in any library must fall back to the
-        default material instead of stopping the box and the objects after it
-        from being restored.
+        34061: A plain App::Material shape material must not stop the box and
+        the objects after it from being copied or restored.
         """
         box = self.Doc.addObject("Part::Box", "Box")
         box.Label = "MissingMaterialBox"
         cylinder = self.Doc.addObject("Part::Cylinder", "Cylinder")
         cylinder.Label = "NextObject"
-        box.ShapeMaterial = Materials.Material()
+        box.ShapeMaterial = FreeCAD.Material(DiffuseColor=(0.2, 0.4, 0.6, 1.0))
         self.Doc.recompute()
 
         target = newDocument("PartRegressionTest.issue_34061_target")
@@ -323,7 +321,10 @@ class RegressionTests(unittest.TestCase):
             box_copy, cylinder_copy = target.copyObject([box, cylinder])
             self.assertEqual(box_copy.Label, "MissingMaterialBox")
             self.assertEqual(cylinder_copy.Label, "NextObject")
-            self.assertEqual(box_copy.ShapeMaterial.UUID, cylinder.ShapeMaterial.UUID)
+            self.assertEqual(box_copy.ShapeMaterial.DiffuseColor, box.ShapeMaterial.DiffuseColor)
+            self.assertEqual(
+                cylinder_copy.ShapeMaterial.DiffuseColor, cylinder.ShapeMaterial.DiffuseColor
+            )
         finally:
             closeDocument(target.Name)
 

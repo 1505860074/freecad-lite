@@ -47,11 +47,9 @@
 
 #include <map>
 #include <optional>
-#include <unordered_set>
 #include <string>
 #include <vector>
 #include <cmath>
-#include <QString>
 
 namespace
 {
@@ -138,50 +136,9 @@ MassPropertiesData CalculateMassProperties(
         }
 
 
-        auto materialFeature = [](App::DocumentObject* candidate) -> Part::Feature* {
-            std::unordered_set<App::DocumentObject*> visited;
-
-            while (candidate && visited.insert(candidate).second) {
-                if (auto* feature = freecad_cast<Part::Feature*>(candidate)) {
-                    return feature;
-                }
-
-                App::DocumentObject* linked = candidate->getLinkedObject(true);
-                if (!linked || linked == candidate) {
-                    break;
-                }
-                candidate = linked;
-            }
-
-            return nullptr;
-        };
-
-        Part::Feature* part = materialFeature(obj);
-
-        Materials::Material mat;
-        // Fallback density the units 1e-6 kg/mm^3 (1000 kg/m^3)
-        double density = 1.0e-6;
-
-        const QString densityMaterialProperty = QStringLiteral("Density");
-
-        if (part) {
-            mat = part->ShapeMaterial.getValue();
-        }
-        if (mat.hasPhysicalProperty(densityMaterialProperty)) {
-            try {
-                if (mat.getName() != QStringLiteral("Default")) {
-                    density = mat.getPhysicalQuantity(densityMaterialProperty).getValue();
-                }
-            }
-            catch (...) {
-                Base::Console().message(
-                    "Error retrieving density from material. Using default value.\n"
-                );
-            }
-        }
-        else {
-            Base::Console().message("Density property not found for material. Using default value.\n");
-        }
+        // Default density in kg/mm^3 (1000 kg/m^3). The material card library is not
+        // part of FreeCAD Lite, so mass properties use this fixed density.
+        constexpr double density = 1.0e-6;
 
         GProp_GProps volProps;
         BRepGProp::VolumeProperties(shape, volProps);

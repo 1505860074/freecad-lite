@@ -229,14 +229,6 @@ PyObject* Part::PartExceptionOCCDimensionError;
 // clang-format off
 PyMOD_INIT_FUNC(Part)
 {
-    // load dependent module
-    try {
-        Base::Interpreter().runString("import Materials");
-    }
-    catch(const Base::Exception& e) {
-        PyErr_SetString(PyExc_ImportError, e.what());
-        PyMOD_Return(nullptr);
-    }
     Base::Console().log("Module: Part\n");
 
     // This is highly experimental and we should keep an eye on it

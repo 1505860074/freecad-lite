@@ -33,11 +33,6 @@ class Document;
 class ViewProvider;
 }  // namespace Gui
 
-namespace Materials
-{
-class Material;
-}
-
 namespace PartGui
 {
 
@@ -58,7 +53,6 @@ public:
 
 private:
     void setupConnections();
-    void onMaterialSelected(const std::shared_ptr<Materials::Material>& material);
     void onDefaultButtonClicked();
     void onBoxSelectionToggled(bool checked);
     void onButtonCustomAppearanceClicked();
@@ -70,7 +64,6 @@ protected:
     void slotDeleteDocument(const Gui::Document&);
     void slotDeleteObject(const Gui::ViewProvider&);
     void updatePanel();
-    void syncMaterialWidget();
     int getFirstIndex() const;
 
 private:
