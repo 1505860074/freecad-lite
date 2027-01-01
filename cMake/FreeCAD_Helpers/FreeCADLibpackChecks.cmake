@@ -38,12 +38,6 @@ macro(FreeCADLibpackChecks)
                     "==================================================\n")
         endif(NOT SWIG_FOUND)
 
-# -------------------------------- Salome SMESH --------------------------
-
-        if(NOT FREECAD_USE_EXTERNAL_SMESH)
-            set(SMESH_INCLUDE_DIR ${CMAKE_SOURCE_DIR}/src/3rdParty/salomesmesh/inc)
-        endif()
-
     endif(FREECAD_LIBPACK_USE)
 
 endmacro(FreeCADLibpackChecks)

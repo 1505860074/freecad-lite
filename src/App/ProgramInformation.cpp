@@ -36,7 +36,6 @@
 
 #include <Base/Console.h>
 #include <Base/Exception.h>
-#include <Base/Interpreter.h>
 
 #include "Application.h"
 #include "Metadata.h"
@@ -276,42 +275,14 @@ void ProgramInformation::getLibraryVersions(std::stringstream& str)
         str << " (" << fcPivySource << ")";
     }
     str << ", ";
-    str << "Vtk " << fcVtkVersion << ", ";
     str << "boost " << BOOST_LIB_VERSION << ", ";
     str << "Eigen3 " << fcEigen3Version << ", ";
     str << "PySide " << fcPysideVersion << '\n';
     str << "shiboken " << fcShibokenVersion << ", ";
-#ifdef SMESH_VERSION_STR
-    str << "SMESH " << SMESH_VERSION_STR << ", ";
-#endif
     str << "xerces-c " << fcXercescVersion << ", ";
-    str << "Clipper2 " << fcClipper2Version << ", ";
-    getIfcInfo(str);
 #if defined(OCC_VERSION_STRING_EXT)
     str << "OCC " << OCC_VERSION_STRING_EXT << '\n';
 #endif
-}
-
-void ProgramInformation::getIfcInfo(std::stringstream& str)
-{
-    try {
-        Base::PyGILStateLocker lock;
-        Py::Module module(PyImport_ImportModule("ifcopenshell"), true);
-        if (!module.isNull() && module.hasAttr("version")) {
-            Py::String version(module.getAttr("version"));
-            auto ver_str = static_cast<std::string>(version);
-            str << "IfcOpenShell " << ver_str << ", ";
-        }
-        else {
-            Base::Console().log("Module 'ifcopenshell' not found (safe to ignore, unless using "
-                                "the BIM workbench and IFC).\n");
-        }
-    }
-    catch (const Py::Exception&) {
-        Base::PyGILStateLocker lock;
-        Base::PyException e;
-        Base::Console().log("{}\n", e.what());
-    }
 }
 
 void ProgramInformation::getLocale(std::stringstream& str)
