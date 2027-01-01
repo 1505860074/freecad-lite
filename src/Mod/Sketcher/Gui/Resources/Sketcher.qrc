@@ -305,6 +305,7 @@
         <file>icons/tools/Sketcher_Offset.svg</file>
         <file>icons/tools/Sketcher_OffsetArc.svg</file>
         <file>icons/tools/Sketcher_OffsetIntersection.svg</file>
+        <file>icons/tools/Sketcher_SmoothHoleEnvelope.svg</file>
         <file>icons/tools/Sketcher_Translate.svg</file>
     </qresource>
     <qresource>

@@ -51,6 +51,7 @@
 #include <App/Services.h>
 
 #include "CommandSketcherTools.h"
+#include "CommandSketcherSmoothEnvelope.h"
 #include "DrawSketchHandler.h"
 #include "SketchRectangularArrayDialog.h"
 #include "Utils.h"
@@ -2636,6 +2637,7 @@ void CreateSketcherCommandsConstraintAccel()
     rcCmdMgr.addCommand(new CmdSketcherCopyClipboard());
     rcCmdMgr.addCommand(new CmdSketcherCut());
     rcCmdMgr.addCommand(new CmdSketcherPaste());
+    CreateSketcherSmoothEnvelopeCommand();
 }
 // clang-format on
 

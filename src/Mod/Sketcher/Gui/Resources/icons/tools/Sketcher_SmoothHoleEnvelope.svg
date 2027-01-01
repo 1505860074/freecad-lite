@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg width="64" height="64" viewBox="0 0 64 64" version="1.1"
+     xmlns="http://www.w3.org/2000/svg">
+  <title>Smooth Hole Envelope</title>
+  <rect x="2" y="2" width="60" height="60" rx="8" fill="#f4f4f4" stroke="#8a8a8a" stroke-width="2"/>
+  <!-- smooth outer envelope -->
+  <path d="M 13,32 C 13,17 24,12 32,16 C 40,12 51,17 51,32 C 51,47 40,52 32,48 C 24,52 13,47 13,32 Z"
+        fill="#bfe9f2" stroke="#0b7f95" stroke-width="3" stroke-linejoin="round"/>
+  <!-- guide edge highlighted -->
+  <path d="M 20,14 L 44,14" stroke="#e67e22" stroke-width="3.5" stroke-linecap="round"/>
+  <!-- holes -->
+  <circle cx="24" cy="34" r="6" fill="#ffffff" stroke="#2c3e50" stroke-width="2.5"/>
+  <circle cx="40" cy="34" r="4.5" fill="#ffffff" stroke="#2c3e50" stroke-width="2.5"/>
+  <!-- inner offset hint -->
+  <circle cx="32" cy="32" r="22" fill="none" stroke="#0b7f95" stroke-width="1"
+          stroke-dasharray="3 4" opacity="0.55"/>
+</svg>

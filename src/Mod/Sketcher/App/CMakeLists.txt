@@ -38,6 +38,7 @@ target_include_directories(
 set(Sketcher_LIBS
     Part
     FreeCADApp
+    Clipper2::Clipper2Z
 )
 
 generate_from_py(SketchObjectSF)
@@ -76,6 +77,8 @@ SET(Features_SRCS
     SketchObjectOperations.cpp
     SketchAnalysis.h
     SketchAnalysis.cpp
+    SmoothEnvelope.h
+    SmoothEnvelope.cpp
     OpenProfileAnalysis.h
     OpenProfileAnalysis.cpp
     Analyse.h
