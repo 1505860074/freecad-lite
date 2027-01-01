@@ -86,6 +86,7 @@ SetupKDTree()
 SetupSanitizers()
 SetupYamlCpp()
 SetupZipIos()
+SetupClipper2()
 
 find_package(Qt6 REQUIRED COMPONENTS Core)
 set(FREECAD_QT_MAJOR_VERSION 6)
