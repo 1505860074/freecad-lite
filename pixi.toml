@@ -16,7 +16,6 @@ requires-pixi = ">=0.82.1"
 [dependencies]
 av = "*"
 blinker = "*"
-calculix = "*"
 ccache = "*"
 cmake = "*"
 conda-devenv = "*"
@@ -33,27 +32,20 @@ gmsh = ">=4.13.1,<5"
 graphviz = "*"
 gtest= "*"
 harfbuzz = "*"
-hdf5 = "*"
-ifcopenshell = "*"
-lark = "*"
 libboost-devel = "*"
 lxml = "*"
-matplotlib = "*"
 nine = "*"
 ninja = "*"
 noqt5 = "*"
 numpy = "*"
 nlohmann_json = "*"
 occt = ">=8.0,<8.1"
-opencamlib = "*"
 openssl = "*"
 pandas = "*"
-pcl = "*"
 pip = "*"
 ply = "*"
 pre-commit = "*"
 pyright = "*"
-pybind11 = "*"
 pycollada = "*"
 pyside6 = "*"
 python = ">=3.13,<3.14" ## VFX Platform for compatibity with Blender
@@ -62,12 +54,10 @@ qt6-main = ">=6.11.3,<6.12"
 requests = "*"
 scipy = "*"
 six = "*"
-smesh = "*"
 swig = "*"
 sympy = "*"
 typing-extensions = "*"
 tbb-devel = "*"
-vtk = "*"
 xerces-c = "*"
 xlutils = "*"
 yaml-cpp = "*"
@@ -189,14 +179,6 @@ sed = "*"
 [target.win-64.dependencies]
 compilers = ">=1.10,<1.11"
 cpptrace = "*"
-## pthreads-win32 dropped: libwinpthread >=12, pulled in by the smesh build
-## against occt 8.0, declares "constrains: pthreads-win32 <0.0a0".
-## smesh's installed headers need pthread.h: Kernel/utilities.h, reached from
-## SMESH_MeshEditor.hxx, includes LocalTraceBufferPool.hxx, which includes
-## <pthread.h> and <semaphore.h> unconditionally. The smesh package depends on
-## libwinpthread, which ships only the DLL, so the headers come from
-## winpthreads-devel -- the same package smesh itself builds against.
-winpthreads-devel = "*"
 
 ## Linux Activation
 # Conda-forge's xcb-util-cursor 0.1.6 ships with its build environment's paths as the default
