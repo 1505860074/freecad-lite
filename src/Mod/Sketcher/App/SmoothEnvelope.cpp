@@ -2647,8 +2647,8 @@ SmoothEnvelopeResult computeSmoothEnvelope(
     p.r = smoothing;
     p.diag = prepared.diagonal;
     p.sampleTol = sampleTol;
-    p.arcTol = sampleTol;
     p.buildMargin = std::max(0.0015, sampleTol * 2.2);
+    p.arcTol = std::min(sampleTol, std::max(1e-4, p.buildMargin * 0.08));
     p.fitTol = std::max(0.0005, sampleTol * 0.5);
     p.dClear = distance + p.buildMargin;
     p.hf = 0.5 * p.dClear;
@@ -2739,7 +2739,7 @@ SmoothEnvelopeResult computeSmoothEnvelope(
             p.hf,
             p.arcTol,
             areaEps,
-            p.connEps,
+            p.connEps + p.arcTol,
             error
         )) {
         result.error = error;
@@ -2889,7 +2889,7 @@ SmoothEnvelopeResult computeSmoothEnvelope(
                 p.hf,
                 p.arcTol,
                 areaEps,
-                p.connEps,
+                p.connEps + p.arcTol,
                 error
             )) {
             result.error = error;
@@ -2952,6 +2952,11 @@ SmoothEnvelopeResult computeSmoothEnvelope(
             if (onBoundary > p.guideTol * 2.0) {
                 result.error = "A guide edge is not preserved on the final contour.";
                 return result;
+            }
+            // Endpoints lie at a corner of the contour; a perpendicular offset
+            // from an endpoint can land exactly on the end cap boundary.
+            if (si == 0 || si + 1 == samplePts.size()) {
+                continue;
             }
             const double epsIn = std::min(p.hf * 0.5, std::max(p.sampleTol, 1e-3));
             const double epsOut = std::max(p.sampleTol * 0.25, 1e-4);
