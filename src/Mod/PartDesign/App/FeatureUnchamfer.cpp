@@ -76,6 +76,7 @@
 
 
 #include <Base/Exception.h>
+#include <Base/Translation.h>
 #include <Mod/Part/App/TopoShape.h>
 #include <Mod/Part/App/TopoShapeOpCode.h>
 
@@ -2039,9 +2040,20 @@ App::DocumentObjectExecReturn* Unchamfer::execute()
             }
             if (!recognized) {
                 resetDetection();
-                std::ostringstream message;
-                message << "Face" << faceIndex << " is not a recognized chamfer face";
-                return new App::DocumentObjectExecReturn(message.str());
+                const char* format = QT_TRANSLATE_NOOP(
+                    "PartDesign::Unchamfer",
+                    "Face %1 is not a recognized chamfer face"
+                );
+                std::string message = Base::Translation::translate(
+                    "PartDesign::Unchamfer",
+                    format
+                );
+                const std::string placeholder = "%1";
+                const std::size_t pos = message.find(placeholder);
+                if (pos != std::string::npos) {
+                    message.replace(pos, placeholder.size(), std::to_string(faceIndex));
+                }
+                return new App::DocumentObjectExecReturn(message);
             }
 
             applyChamferFeatureInfo(info, baseChamfer);

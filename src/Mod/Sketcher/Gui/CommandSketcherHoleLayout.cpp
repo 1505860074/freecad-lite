@@ -15,6 +15,7 @@
 
 #include <QApplication>
 #include <QComboBox>
+#include <QCoreApplication>
 #include <QDoubleSpinBox>
 #include <QFormLayout>
 #include <QHBoxLayout>
@@ -276,6 +277,8 @@ void appendRegionLoops(
 
 class HoleLayoutWidget: public QWidget
 {
+    Q_DECLARE_TR_FUNCTIONS(HoleLayoutWidget)
+
 public:
     explicit HoleLayoutWidget(const Sketcher::HoleLayoutParams& params, QWidget* parent = nullptr)
         : QWidget(parent)
@@ -867,7 +870,8 @@ private:
         if (error == QStringLiteral("Unexpected error while computing holes.")) {
             return tr("Unexpected error while computing holes.");
         }
-        return tr("Hole generation failed: %1").arg(error);
+        return tr("Hole generation failed: %1")
+            .arg(QCoreApplication::translate("HoleLayout", error.toUtf8().constData()));
     }
 
     QString localizedHoleSummary(
@@ -916,7 +920,10 @@ private:
                 .arg(region.holeCount)
                 .arg(region.skippedPockets);
         }
-        return QString::fromStdString(region.message);
+        if (region.holeCount > 0) {
+            return tr("Generated %1 hole(s).").arg(region.holeCount);
+        }
+        return tr("Region skipped.");
     }
 
     void refreshPreview()

@@ -15,6 +15,7 @@
 #include <vector>
 
 #include <QApplication>
+#include <QCoreApplication>
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QDoubleSpinBox>
@@ -68,6 +69,8 @@ int edgeIdFromName(std::string_view name)
 
 class SmoothEnvelopeDialog: public QDialog
 {
+    Q_DECLARE_TR_FUNCTIONS(SmoothEnvelopeDialog)
+
 public:
     SmoothEnvelopeDialog(
         Sketcher::SketchObject* sketchObject,
@@ -235,6 +238,37 @@ private:
         vp->addNodeToRoot(previewNode);
     }
 
+    QString localizedError(const QString& error) const
+    {
+        const QString geometryPrefix = QStringLiteral("Sketch geometry ");
+        if (error.startsWith(geometryPrefix)) {
+            const int separator = error.indexOf(QStringLiteral(": "), geometryPrefix.size());
+            if (separator > geometryPrefix.size()) {
+                const QString number
+                    = error.mid(geometryPrefix.size(), separator - geometryPrefix.size());
+                return tr("Sketch geometry %1: %2")
+                    .arg(number, localizedError(error.mid(separator + 2)));
+            }
+        }
+        const QString conflictPrefix = QStringLiteral(
+            "Smoothing radius is too large or an obstacle conflicts with the contour: ");
+        if (error.startsWith(conflictPrefix)) {
+            return tr("Smoothing radius is too large or an obstacle conflicts with the contour: %1")
+                .arg(localizedError(error.mid(conflictPrefix.size())));
+        }
+        const QString closedCurvePrefix = QStringLiteral("Failed to fit a closed smooth curve: ");
+        if (error.startsWith(closedCurvePrefix)) {
+            return tr("Failed to fit a closed smooth curve: %1")
+                .arg(localizedError(error.mid(closedCurvePrefix.size())));
+        }
+        const QString connectorPrefix = QStringLiteral("Failed to fit a connector spline: ");
+        if (error.startsWith(connectorPrefix)) {
+            return tr("Failed to fit a connector spline: %1")
+                .arg(localizedError(error.mid(connectorPrefix.size())));
+        }
+        return QCoreApplication::translate("SmoothEnvelope", error.toUtf8().constData());
+    }
+
     void updatePreview()
     {
         clearPreview();
@@ -255,7 +289,7 @@ private:
         catch (...) {
             QApplication::restoreOverrideCursor();
             result.ok = false;
-            result.error = "Unexpected error while computing the contour.";
+            result.error = tr("Unexpected error while computing the contour.").toStdString();
         }
 
         if (result.ok && !result.generated.empty()) {
@@ -266,7 +300,7 @@ private:
         }
         else {
             statusLabel->setStyleSheet(QStringLiteral("color: #c0392b;"));
-            statusLabel->setText(QString::fromStdString(result.error));
+            statusLabel->setText(localizedError(QString::fromStdString(result.error)));
             okButton->setEnabled(false);
         }
         currentResult = std::move(result);

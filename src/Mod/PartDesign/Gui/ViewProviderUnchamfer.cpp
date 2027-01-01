@@ -39,7 +39,7 @@ const std::string& ViewProviderUnchamfer::featureName() const
 
 void ViewProviderUnchamfer::setupContextMenu(QMenu* menu, QObject* receiver, const char* member)
 {
-    addDefaultAction(menu, QObject::tr("Edit Unchamfer"));
+    addDefaultAction(menu, tr("Edit Unchamfer"));
     PartDesignGui::ViewProvider::setupContextMenu(menu, receiver, member);
 }
 

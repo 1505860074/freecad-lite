@@ -24,7 +24,10 @@
 
 
 #include <QAction>
+#include <QCoreApplication>
 #include <QListWidget>
+#include <QRegularExpression>
+#include <QStringList>
 #include <QTextEdit>
 #include <QToolButton>
 
@@ -108,6 +111,105 @@ void TaskUnchamferParameters::onRefDeleted()
     updateDetectionInfo();
 }
 
+namespace
+{
+
+QString localizedChamferType(const QString& type)
+{
+    const auto t = [](const char* text) {
+        return QCoreApplication::translate("PartDesignGui::TaskUnchamferParameters", text);
+    };
+    if (type == QStringLiteral("Unknown")) {
+        return t("Unknown");
+    }
+    if (type == QStringLiteral("Equal distance")) {
+        return t("Equal distance");
+    }
+    if (type == QStringLiteral("Two distances")) {
+        return t("Two distances");
+    }
+    if (type == QStringLiteral("Distance and Angle")) {
+        return t("Distance and Angle");
+    }
+    if (type == QStringLiteral("Multi-side")) {
+        return t("Multi-side");
+    }
+    if (type == QStringLiteral("Mixed")) {
+        return t("Mixed");
+    }
+    return type;
+}
+
+QString localizedChamferDetail(const QString& detail)
+{
+    const auto t = [](const char* text) {
+        return QCoreApplication::translate("PartDesignGui::TaskUnchamferParameters", text);
+    };
+    static const QRegularExpression equalDistance(
+        QStringLiteral("^Equal distance, Size=([^ ]+) mm, Angle=([^ ]+) deg$")
+    );
+    static const QRegularExpression twoDistances(
+        QStringLiteral("^Two distances, Size=([^ ]+) mm, Size2=([^ ]+) mm, Angle=([^ ]+) deg$")
+    );
+    static const QRegularExpression distanceAngle(
+        QStringLiteral(
+            "^Distance and Angle, Size=([^ ]+) mm, Size2=([^ ]+) mm, Angle=([^ ]+) deg$"
+        )
+    );
+    static const QRegularExpression multiSide(
+        QStringLiteral("^Multi-side \\((\\d+) sides\\)$")
+    );
+
+    QRegularExpressionMatch match = equalDistance.match(detail);
+    if (match.hasMatch()) {
+        return t("Equal distance, Size=%1 mm, Angle=%2 deg")
+            .arg(match.captured(1), match.captured(2));
+    }
+    match = twoDistances.match(detail);
+    if (match.hasMatch()) {
+        return t("Two distances, Size=%1 mm, Size2=%2 mm, Angle=%3 deg")
+            .arg(match.captured(1), match.captured(2), match.captured(3));
+    }
+    match = distanceAngle.match(detail);
+    if (match.hasMatch()) {
+        return t("Distance and Angle, Size=%1 mm, Size2=%2 mm, Angle=%3 deg")
+            .arg(match.captured(1), match.captured(2), match.captured(3));
+    }
+    match = multiSide.match(detail);
+    if (match.hasMatch()) {
+        return t("Multi-side (%1 sides)").arg(match.captured(1));
+    }
+    if (detail == QStringLiteral("Unknown")) {
+        return localizedChamferType(detail);
+    }
+    return detail;
+}
+
+QString localizedChamferDetails(const QString& details)
+{
+    static const QRegularExpression faceLine(QStringLiteral("^Face(\\d+):\\s*(.*)$"));
+    QStringList lines;
+    for (const QString& line : details.split(QLatin1Char('\n'), Qt::SkipEmptyParts)) {
+        const QString trimmed = line.trimmed();
+        const QRegularExpressionMatch match = faceLine.match(trimmed);
+        if (match.hasMatch()) {
+            lines.append(
+                QCoreApplication::translate(
+                    "PartDesignGui::TaskUnchamferParameters",
+                    "Face %1: %2"
+                )
+                    .arg(match.captured(1), localizedChamferDetail(match.captured(2)))
+            );
+        }
+        else {
+            lines.append(localizedChamferDetail(trimmed));
+        }
+    }
+    return lines.join(QLatin1Char('\n'));
+}
+
+}  // namespace
+
 void TaskUnchamferParameters::updateDetectionInfo()
 {
     auto* unchamfer = getObject<PartDesign::Unchamfer>();
@@ -131,9 +233,12 @@ void TaskUnchamferParameters::updateDetectionInfo()
             }
         }
         else {
-            const QString type = QString::fromUtf8(unchamfer->DetectedType.getValueAsString());
-            text = tr("Type: %1\n%2")
-                       .arg(type, QString::fromUtf8(details.c_str()).trimmed());
+            const QString type = localizedChamferType(
+                QString::fromUtf8(unchamfer->DetectedType.getValueAsString())
+            );
+            const QString localizedDetails
+                = localizedChamferDetails(QString::fromUtf8(details.c_str()).trimmed());
+            text = tr("Type: %1\n%2").arg(type, localizedDetails);
         }
     }
     ui->textEditDetected->setPlainText(text);
