@@ -2590,7 +2590,15 @@ bool validateOutputContour(
         for (const auto& hole : holes) {
             const double dd = pointPolylineDistance(pt, hole, true);
             if (dd < required) {
-                error = "The generated contour is closer than the offset distance to a hole.";
+                double nearestEndpoint = std::numeric_limits<double>::infinity();
+                for (const auto& gp : guideEndpoints) {
+                    nearestEndpoint = std::min(nearestEndpoint, dist(pt, gp));
+                }
+                error = "The generated contour is closer than the offset distance to a hole (idx "
+                    + std::to_string(i) + "/" + std::to_string(preview.size()) + " pt ("
+                    + std::to_string(pt.x) + ", " + std::to_string(pt.y) + ") clearance "
+                    + std::to_string(dd) + " required " + std::to_string(required)
+                    + " endpointDist " + std::to_string(nearestEndpoint) + ")";
                 return false;
             }
         }
