@@ -143,7 +143,7 @@ class SketcherGuiExport EditModeCoinManager
 
     private:
         void initParameters();
-        void updateCurvedEdgeCountSegmentsParameter(const std::string& parametername);
+        void updateCurveTessellationOptionsParameter(const std::string& parametername);
         void updateLineRenderingOrderParameters(const std::string& parametername);
         void updateAxisTransparencyParameter(const std::string& parametername);
         void updateOccludedAxisTransparencyParameter(const std::string& parametername);
@@ -290,6 +290,9 @@ public:
         const GeoListFacade& geolistfacade,
         bool rebuildinformationlayer
     );
+
+    /// Re-tessellate geometry for the current view without rebuilding constraint icons.
+    void retessellateGeometry();
 
     void updateVirtualSpace();
 

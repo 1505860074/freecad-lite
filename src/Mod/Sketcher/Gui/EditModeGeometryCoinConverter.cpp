@@ -21,6 +21,8 @@
 
 #include <FCConfig.h>
 
+#include <algorithm>
+
 #include <Base/Console.h>
 #include <Base/Exception.h>
 
@@ -47,7 +49,9 @@ EditModeGeometryCoinConverter::EditModeGeometryCoinConverter(
     , drawingParameters(drawingparameters)
     , geometryLayerParameters(geometryLayerParams)
     , coinMapping(coinMap)
-{}
+{
+    screenProjection = ViewProviderSketchCoinAttorney::getCurveTessellationProjection(viewProvider);
+}
 
 void EditModeGeometryCoinConverter::convert(const Sketcher::GeoListFacade& geolistfacade)
 {
@@ -64,6 +68,8 @@ void EditModeGeometryCoinConverter::convert(const Sketcher::GeoListFacade& geoli
     coinMapping.clear();
 
     pointCounter.clear();
+
+    curveRecords.clear();
 
     for (auto l = 0; l < geometryLayerParameters.getCoinLayerCount(); l++) {
         Points.emplace_back();
@@ -273,6 +279,8 @@ void EditModeGeometryCoinConverter::convert(const Sketcher::GeoListFacade& geoli
         }
     }
 
+    enforceVertexBudget();
+
     // Coin Nodes Editing
     int vOrFactor = ViewProviderSketchCoinAttorney::getViewOrientationFactor(viewProvider);
     double linez = vOrFactor * static_cast<double>(drawingParameters.zLowLines);  // NOLINT
@@ -313,6 +321,134 @@ void EditModeGeometryCoinConverter::convert(const Sketcher::GeoListFacade& geoli
     }
 }
 
+void EditModeGeometryCoinConverter::enforceVertexBudget()
+{
+    const CurveTessellationOptions& options = drawingParameters.curveTessellation;
+    if (curveRecords.empty() || options.maxTotalVertices <= 0) {
+        return;
+    }
+
+    size_t totalVertices = 0;
+    for (const CurveRecord& record : curveRecords) {
+        totalVertices += static_cast<size_t>(record.segments) + 1;
+    }
+    const size_t maxVertices = static_cast<size_t>(options.maxTotalVertices);
+    if (totalVertices <= maxVertices) {
+        return;
+    }
+
+    const auto minimumSegments = [](const CurveRecord& record) {
+        return record.closed ? 3 : 1;
+    };
+
+    std::vector<int> targetSegments(curveRecords.size(), 0);
+    size_t lineVertices = 0;
+    size_t fixedVertices = 0;
+
+    for (size_t i = 0; i < curveRecords.size(); ++i) {
+        CurveRecord& record = curveRecords[i];
+        if (record.isLine) {
+            targetSegments[i] = 1;
+            lineVertices += 2;
+        }
+        else if (!record.visible) {
+            targetSegments[i] = std::min(record.segments, minimumSegments(record));
+            fixedVertices += static_cast<size_t>(targetSegments[i]) + 1;
+        }
+        else {
+            targetSegments[i] = record.segments;
+        }
+    }
+    fixedVertices += lineVertices;
+
+    size_t visibleMinimumVertices = 0;
+    size_t visibleExtraSegments = 0;
+    for (size_t i = 0; i < curveRecords.size(); ++i) {
+        const CurveRecord& record = curveRecords[i];
+        if (record.isLine || !record.visible) {
+            continue;
+        }
+        const int minimum = minimumSegments(record);
+        const int desired = std::max(targetSegments[i], minimum);
+        visibleMinimumVertices += static_cast<size_t>(minimum) + 1;
+        visibleExtraSegments += static_cast<size_t>(desired - minimum);
+    }
+
+    if (fixedVertices + visibleMinimumVertices > maxVertices) {
+        for (size_t i = 0; i < curveRecords.size(); ++i) {
+            if (!curveRecords[i].isLine) {
+                targetSegments[i] = 1;
+            }
+        }
+    }
+    else {
+        size_t remainingExtraBudget = maxVertices - fixedVertices - visibleMinimumVertices;
+        size_t remainingExtraSegments = visibleExtraSegments;
+
+        for (size_t i = 0; i < curveRecords.size(); ++i) {
+            const CurveRecord& record = curveRecords[i];
+            if (record.isLine || !record.visible) {
+                continue;
+            }
+
+            const int minimum = minimumSegments(record);
+            const int desired = std::max(record.segments, minimum);
+            const size_t curveExtra = static_cast<size_t>(desired - minimum);
+            size_t allocatedExtra = 0;
+            if (remainingExtraSegments > 0 && remainingExtraBudget > 0) {
+                const double share = static_cast<double>(curveExtra)
+                    * static_cast<double>(remainingExtraBudget)
+                    / static_cast<double>(remainingExtraSegments);
+                allocatedExtra = std::min(
+                    {curveExtra, remainingExtraBudget, static_cast<size_t>(share)}
+                );
+            }
+            targetSegments[i] = minimum + static_cast<int>(allocatedExtra);
+            remainingExtraBudget -= allocatedExtra;
+            remainingExtraSegments -= curveExtra;
+        }
+    }
+
+    for (int l = 0; l < geometryLayerParameters.getCoinLayerCount(); ++l) {
+        for (int t = 0; t < geometryLayerParameters.getSubLayerCount(); ++t) {
+            Coords[l][t].clear();
+            Index[l][t].clear();
+        }
+    }
+
+    for (size_t i = 0; i < curveRecords.size(); ++i) {
+        const CurveRecord& record = curveRecords[i];
+        if (!record.geometry || record.layer < 0
+            || record.layer >= geometryLayerParameters.getCoinLayerCount() || record.sublayer < 0
+            || record.sublayer >= geometryLayerParameters.getSubLayerCount()) {
+            continue;
+        }
+
+        auto& coords = Coords[record.layer][record.sublayer];
+        auto& index = Index[record.layer][record.sublayer];
+
+        if (record.isLine) {
+            const auto* line = static_cast<const Part::GeomLineSegment*>(record.geometry);
+            coords.push_back(line->getStartPoint());
+            coords.push_back(line->getEndPoint());
+            index.push_back(2);
+            continue;
+        }
+
+        const CurveSamplingResult sampling = sampleCurve(
+            *record.geometry,
+            screenProjection,
+            options,
+            record.visible,
+            std::max(1, targetSegments[i])
+        );
+        for (const Base::Vector3d& point : sampling.points) {
+            coords.push_back(point);
+        }
+        index.push_back(static_cast<unsigned int>(sampling.points.size()));
+    }
+}
+
 template<
     typename GeoType,
     EditModeGeometryCoinConverter::PointsMode pointmode,
@@ -321,7 +457,7 @@ template<
 void EditModeGeometryCoinConverter::convert(
     const Sketcher::GeometryFacade* geometryfacade,
     [[maybe_unused]] int geoid,
-    [[maybe_unused]] int subLayer,
+    int subLayer,
     bool isGroupMember
 )
 {
@@ -366,42 +502,45 @@ void EditModeGeometryCoinConverter::convert(
         addPoint(Coords[coinLayer][subLayer], geo->getStartPoint());
         addPoint(Coords[coinLayer][subLayer], geo->getEndPoint());
         Index[coinLayer][subLayer].push_back(2);
+        curveRecords.push_back(
+            CurveRecord{geo, coinLayer, subLayer, true, true, false, 1}
+        );
     }
     else if constexpr (curvemode == CurveMode::ClosedCurve) {
-        int numSegments = drawingParameters.curvedEdgeCountSegments;
-        if constexpr (std::is_same<GeoType, Part::GeomBSplineCurve>::value) {
-            numSegments *= geo->countKnots();
+        const bool visible = isCurveVisible(*geo, screenProjection);
+        const CurveSamplingResult sampling = sampleCurve(
+            *geo,
+            screenProjection,
+            drawingParameters.curveTessellation,
+            visible
+        );
+        for (const Base::Vector3d& point : sampling.points) {
+            addPoint(Coords[coinLayer][subLayer], point);
         }
-
-        double segment = (geo->getLastParameter() - geo->getFirstParameter()) / numSegments;
-
-        for (int i = 0; i < numSegments; i++) {
-            Base::Vector3d pnt = geo->value(i * segment);
-            addPoint(Coords[coinLayer][subLayer], pnt);
-        }
-
-        Base::Vector3d pnt = geo->value(0);
-        addPoint(Coords[coinLayer][subLayer], pnt);
-
-        Index[coinLayer][subLayer].push_back(numSegments + 1);
+        Index[coinLayer][subLayer].push_back(
+            static_cast<unsigned int>(sampling.points.size())
+        );
+        curveRecords.push_back(
+            CurveRecord{geo, coinLayer, subLayer, false, visible, true, sampling.segments}
+        );
     }
     else if constexpr (curvemode == CurveMode::OpenCurve) {
-        int numSegments = drawingParameters.curvedEdgeCountSegments;
-        if constexpr (std::is_same<GeoType, Part::GeomBSplineCurve>::value) {
-            numSegments *= (geo->countKnots() - 1);  // one less segments than knots
+        const bool visible = isCurveVisible(*geo, screenProjection);
+        const CurveSamplingResult sampling = sampleCurve(
+            *geo,
+            screenProjection,
+            drawingParameters.curveTessellation,
+            visible
+        );
+        for (const Base::Vector3d& point : sampling.points) {
+            addPoint(Coords[coinLayer][subLayer], point);
         }
-
-        double segment = (geo->getLastParameter() - geo->getFirstParameter()) / numSegments;
-
-        for (int i = 0; i < numSegments; i++) {
-            Base::Vector3d pnt = geo->value(geo->getFirstParameter() + i * segment);
-            addPoint(Coords[coinLayer][subLayer], pnt);
-        }
-
-        Base::Vector3d pnt = geo->value(geo->getLastParameter());
-        addPoint(Coords[coinLayer][subLayer], pnt);
-
-        Index[coinLayer][subLayer].push_back(numSegments + 1);
+        Index[coinLayer][subLayer].push_back(
+            static_cast<unsigned int>(sampling.points.size())
+        );
+        curveRecords.push_back(
+            CurveRecord{geo, coinLayer, subLayer, false, visible, false, sampling.segments}
+        );
 
         if constexpr (analysemode == AnalyseMode::BoundingBoxMagnitudeAndBSplineCurvature) {
             //***************************************************************************************************************

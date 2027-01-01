@@ -42,6 +42,7 @@
 #include <Mod/Sketcher/App/GeoList.h>
 #include <Mod/Sketcher/App/GeoEnum.h>
 
+#include "AdaptiveCurveTessellation.h"
 #include "EditModeCoinManager.h"
 #include "PropertyVisualLayerList.h"
 #include "AutoConstraint.h"
@@ -73,6 +74,7 @@ class SoRayPickAction;
 class SoImage;
 class QImage;
 class QColor;
+class QTimer;
 
 class SoText2;
 class SoTranslation;
@@ -485,7 +487,7 @@ private:
         SbVec2s lastPreselectionCursorPos;
         EditModeCoinManager::PreselectionResult lastPreselectionResult;
 
-        int stdCountSegments = 50;  // preferences controlled default geometry sampling for selection
+        int stdCountSegments = 50;  // fixed geometry sampling used for box selection
     };
 
     /** @brief Private struct grouping ViewProvider and RenderManager node, to be used as SoNode
@@ -940,6 +942,13 @@ private:
     void updateColorPropertiesVisibility();
     void updateAutomaticColorProperties();
 
+    /// Screen-space projection of the sketch plane for adaptive curve tessellation
+    ScreenProjection getCurveTessellationProjection() const;
+    /// Schedule a throttled curve tessellation refresh after view changes
+    void scheduleCurveTessellation();
+    /// Re-tessellate curves for the current view and redraw
+    void updateCurveTessellation();
+
     /** @name Attorney functions*/
     //@{
     /* private functions to decouple Attorneys and Clients from the internal implementation of
@@ -1091,6 +1100,10 @@ private:
 
     SoNodeSensor cameraSensor;
     int viewOrientationFactor;  // stores if sketch viewed from front or back
+
+    std::unique_ptr<QTimer> curveTessellationTimer;
+    ScreenProjection lastCurveTessellationProjection;
+    bool hasLastCurveTessellationProjection = false;
 
     bool blockContextMenu;
     std::stringstream sketchBackup;

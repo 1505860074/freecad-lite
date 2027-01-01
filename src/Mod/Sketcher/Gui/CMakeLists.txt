@@ -119,6 +119,8 @@ SET(SketcherGui_SRCS
     ShortcutListener.h
     SketcherTransformationExpressionHelper.cpp
     SketcherTransformationExpressionHelper.h
+    AdaptiveCurveTessellation.cpp
+    AdaptiveCurveTessellation.h
     EditModeInformationOverlayCoinConverter.cpp
     EditModeInformationOverlayCoinConverter.h
     EditModeGeometryCoinConverter.cpp

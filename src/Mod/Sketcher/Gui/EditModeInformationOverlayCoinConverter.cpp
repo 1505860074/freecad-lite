@@ -113,15 +113,22 @@ void EditModeInformationOverlayCoinConverter::calculate(
         circle.setRadius(radius);
         circle.setCenter(center);
 
-        const int ndiv = drawingParameters.curvedEdgeCountSegments;
+        const ScreenProjection projection
+            = ViewProviderSketchCoinAttorney::getCurveTessellationProjection(viewProvider);
+        const CurveSamplingResult sampling = sampleCurve(
+            circle,
+            projection,
+            drawingParameters.curveTessellation,
+            isCurveVisible(circle, projection)
+        );
 
-        circleHelper.coordinates.reserve(ndiv);
-        for (int i = 0; i < ndiv; i++) {
-            double param = i * std::atan(1) * 8 / ndiv;
-            circleHelper.coordinates.emplace_back(circle.value(param));
+        circleHelper.coordinates.reserve(sampling.points.size());
+        for (const Base::Vector3d& point : sampling.points) {
+            circleHelper.coordinates.emplace_back(point);
         }
-        circleHelper.coordinates.emplace_back(circle.value(0.0));
-        circleHelper.indices.push_back(ndiv + 1);
+        if (!sampling.points.empty()) {
+            circleHelper.indices.push_back(static_cast<int>(sampling.points.size()));
+        }
     }
     else {
         const Part::GeomBSplineCurve* spline = static_cast<const Part::GeomBSplineCurve*>(geometry);

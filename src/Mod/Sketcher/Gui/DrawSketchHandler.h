@@ -35,6 +35,7 @@
 #include <Mod/Part/App/Geometry.h>
 #include <Mod/Sketcher/App/Constraint.h>
 
+#include "AdaptiveCurveTessellation.h"
 #include "AutoConstraint.h"
 #include "Utils.h"
 #include "SnapManager.h"
@@ -62,28 +63,20 @@ class ViewProviderSketch;
 /**
  * Class to convert Part::Geometry to Vector2d based collections
  */
-class CurveConverter final: public ParameterGrp::ObserverType
+class CurveConverter final
 {
-
 public:
-    CurveConverter();
-
-    ~CurveConverter() override;
-
-    std::vector<Base::Vector2d> toVector2D(const Part::Geometry* geometry);
+    std::vector<Base::Vector2d> toVector2D(
+        const Part::Geometry* geometry,
+        const ScreenProjection& projection,
+        const CurveTessellationOptions& options
+    ) const;
 
     std::list<std::vector<Base::Vector2d>> toVector2DList(
-        const std::vector<Part::Geometry*>& geometries
-    );
-
-private:
-    void updateCurvedEdgeCountSegmentsParameter();
-
-    /** Observer for parameter group. */
-    void OnChange(Base::Subject<const char*>& rCaller, const char* sReason) override;
-
-private:
-    int curvedEdgeCountSegments;
+        const std::vector<Part::Geometry*>& geometries,
+        const ScreenProjection& projection,
+        const CurveTessellationOptions& options
+    ) const;
 };
 
 /**
@@ -139,6 +132,7 @@ private:
     static inline int getPreselectPoint(const ViewProviderSketch& vp);
     static inline int getPreselectCurve(const ViewProviderSketch& vp);
     static inline int getPreselectCross(const ViewProviderSketch& vp);
+    static inline ScreenProjection getCurveTessellationProjection(const ViewProviderSketch& vp);
 
     static inline void moveConstraint(
         ViewProviderSketch& vp,

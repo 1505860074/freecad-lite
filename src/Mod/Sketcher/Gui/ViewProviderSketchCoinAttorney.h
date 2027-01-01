@@ -95,6 +95,7 @@ private:
     static inline float getScaleFactor(const ViewProviderSketch& vp);
     static inline SbVec2f getScreenCoordinates(const ViewProviderSketch& vp, SbVec2f sketchcoordinates);
     static inline SbVec2f getScreenCoordinates(const ViewProviderSketch& vp, SbVec3f sketchcoordinates);
+    static inline ScreenProjection getCurveTessellationProjection(const ViewProviderSketch& vp);
     static inline QFont getApplicationFont(const ViewProviderSketch& vp);
     static inline double getRotation(const ViewProviderSketch& vp, SbVec3f pos0, SbVec3f pos1);
     static inline int defaultApplicationFontSizePixels(const ViewProviderSketch& vp);
@@ -200,6 +201,13 @@ inline SbVec2f ViewProviderSketchCoinAttorney::getScreenCoordinates(
 )
 {
     return vp.getScreenCoordinates(sketchcoordinates);
+}
+
+inline ScreenProjection ViewProviderSketchCoinAttorney::getCurveTessellationProjection(
+    const ViewProviderSketch& vp
+)
+{
+    return vp.getCurveTessellationProjection();
 }
 
 inline QFont ViewProviderSketchCoinAttorney::getApplicationFont(const ViewProviderSketch& vp)

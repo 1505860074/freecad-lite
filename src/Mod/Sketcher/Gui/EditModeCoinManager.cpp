@@ -482,8 +482,12 @@ void EditModeCoinManager::ParameterObserver::initParameters()
     // key->first               => String of parameter,
     // key->second              => Update function to be called for the parameter,
     str2updatefunction = {
-        {"SegmentsPerGeometry",
-         [this](const std::string& param) { updateCurvedEdgeCountSegmentsParameter(param); }},
+        {"CurveTessellationScreenError",
+         [this](const std::string& param) { updateCurveTessellationOptionsParameter(param); }},
+        {"CurveTessellationMaxSegmentsPerCurve",
+         [this](const std::string& param) { updateCurveTessellationOptionsParameter(param); }},
+        {"CurveTessellationMaxVertices",
+         [this](const std::string& param) { updateCurveTessellationOptionsParameter(param); }},
         {"BSplineDegreeVisible",
          [this](const std::string& param) {
              updateOverlayVisibilityParameter<OverlayVisibilityParameter::BSplineDegree>(param);
@@ -701,20 +705,12 @@ void EditModeCoinManager::ParameterObserver::initParameters()
     }
 }
 
-void EditModeCoinManager::ParameterObserver::updateCurvedEdgeCountSegmentsParameter(
+void EditModeCoinManager::ParameterObserver::updateCurveTessellationOptionsParameter(
     const std::string& parametername
 )
 {
-    ParameterGrp::handle hGrp = App::GetApplication().GetParameterGroupByPath(
-        "User parameter:BaseApp/Preferences/View"
-    );
-    int stdcountsegments = hGrp->GetInt(parametername.c_str(), 50);
-    // value cannot be smaller than 6
-    if (stdcountsegments < 6) {
-        stdcountsegments = 6;
-    }
-
-    Client.drawingParameters.curvedEdgeCountSegments = stdcountsegments;
+    (void)parametername;
+    Client.drawingParameters.curveTessellation = CurveTessellationOptions::fromPreferences();
 }
 
 void EditModeCoinManager::ParameterObserver::updateAxisTransparencyParameter(
@@ -1631,6 +1627,22 @@ void EditModeCoinManager::processGeometryConstraintsInformationOverlay(
     processGeometryInformationOverlay(geolistfacade);
 
     pEditModeConstraintCoinManager->processConstraints(geolistfacade);
+}
+
+void EditModeCoinManager::retessellateGeometry()
+{
+    const GeoListFacade geolistfacade = ViewProviderSketchCoinAttorney::getGeoListFacade(viewProvider);
+
+    pEditModeGeometryCoinManager->processGeometry(geolistfacade);
+
+    updateOpenProfileOverlay();
+    updateOverlayParameters();
+    processGeometryInformationOverlay(geolistfacade);
+
+    updateGeometryColor(
+        geolistfacade,
+        ViewProviderSketchCoinAttorney::isSketchInvalid(viewProvider)
+    );
 }
 
 void EditModeCoinManager::updateOpenProfileOverlay()

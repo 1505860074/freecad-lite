@@ -208,6 +208,13 @@ inline int ViewProviderSketchDrawSketchHandlerAttorney::getPreselectCross(const 
     return vp.getPreselectCross();
 }
 
+inline ScreenProjection ViewProviderSketchDrawSketchHandlerAttorney::getCurveTessellationProjection(
+    const ViewProviderSketch& vp
+)
+{
+    return vp.getCurveTessellationProjection();
+}
+
 inline void ViewProviderSketchDrawSketchHandlerAttorney::setAngleSnapping(
     ViewProviderSketch& vp,
     bool enable,
@@ -237,102 +244,38 @@ inline void ViewProviderSketchDrawSketchHandlerAttorney::signalToolChanged(
 
 /**************************** CurveConverter **********************************************/
 
-CurveConverter::CurveConverter()
-{
-    try {
-        ParameterGrp::handle hGrp = App::GetApplication().GetParameterGroupByPath(
-            "User parameter:BaseApp/Preferences/View"
-        );
-        hGrp->Attach(this);
-    }
-    catch (const Base::ValueError& e) {  // ensure that if parameter strings are not well-formed,
-                                         // the exception is not propagated
-        Base::Console().developerError("CurveConverter", "Malformed parameter string: {}\n", e.what());
-    }
-
-    updateCurvedEdgeCountSegmentsParameter();
-}
-
-CurveConverter::~CurveConverter()
-{
-    // Do not detach from the parameter group.
-    // So far there is only a single static instance of CurveConverter inside
-    // DrawSketchHandler::drawEdit. This static instance will be destroyed after
-    // the main() function has been exited so that any attempt to access the
-    // parameter managers is undefined behaviour. See issue #13622.
-}
-
-std::vector<Base::Vector2d> CurveConverter::toVector2D(const Part::Geometry* geometry)
+std::vector<Base::Vector2d> CurveConverter::toVector2D(
+    const Part::Geometry* geometry,
+    const ScreenProjection& projection,
+    const CurveTessellationOptions& options
+) const
 {
     std::vector<Base::Vector2d> vector2d;
+    if (!geometry) {
+        return vector2d;
+    }
 
-    auto emplaceasvector2d = [&vector2d](const Base::Vector3d& point) {
+    const CurveSamplingResult sampling = sampleCurve(*geometry, projection, options, true);
+    vector2d.reserve(sampling.points.size());
+    for (const Base::Vector3d& point : sampling.points) {
         vector2d.emplace_back(point.x, point.y);
-    };
-
-    auto isperiodicconic = geometry->is<Part::GeomCircle>() || geometry->is<Part::GeomEllipse>();
-    auto isbounded = geometry->isDerivedFrom<Part::GeomBoundedCurve>();
-
-    if (geometry->is<Part::GeomLineSegment>()) {  // add a line
-        auto geo = static_cast<const Part::GeomLineSegment*>(geometry);
-
-        emplaceasvector2d(geo->getStartPoint());
-        emplaceasvector2d(geo->getEndPoint());
     }
-    else if (isperiodicconic || isbounded) {
-
-        auto geo = static_cast<const Part::GeomConic*>(geometry);
-
-        double segment = (geo->getLastParameter() - geo->getFirstParameter())
-            / curvedEdgeCountSegments;
-
-        for (int i = 0; i < curvedEdgeCountSegments; i++) {
-            emplaceasvector2d(geo->value(geo->getFirstParameter() + i * segment));
-        }
-
-        // either close the curve for untrimmed conic or set the last point for bounded curves
-        emplaceasvector2d(isperiodicconic ? geo->value(0) : geo->value(geo->getLastParameter()));
-    }
-
     return vector2d;
 }
 
 std::list<std::vector<Base::Vector2d>> CurveConverter::toVector2DList(
-    const std::vector<Part::Geometry*>& geometries
-)
+    const std::vector<Part::Geometry*>& geometries,
+    const ScreenProjection& projection,
+    const CurveTessellationOptions& options
+) const
 {
     std::list<std::vector<Base::Vector2d>> list;
 
-    for (const auto& geo : geometries) {
-        list.push_back(toVector2D(geo));
+    for (const auto* geo : geometries) {
+        list.push_back(toVector2D(geo, projection, options));
     }
 
     return list;
-}
-
-void CurveConverter::updateCurvedEdgeCountSegmentsParameter()
-{
-    ParameterGrp::handle hGrp = App::GetApplication().GetParameterGroupByPath(
-        "User parameter:BaseApp/Preferences/View"
-    );
-    int stdcountsegments = hGrp->GetInt("SegmentsPerGeometry", 50);
-
-    // value cannot be smaller than 6
-    if (stdcountsegments < 6) {
-        stdcountsegments = 6;
-    }
-
-    curvedEdgeCountSegments = stdcountsegments;
-};
-
-/** Observer for parameter group. */
-void CurveConverter::OnChange(Base::Subject<const char*>& rCaller, const char* sReason)
-{
-    (void)rCaller;
-
-    if (strcmp(sReason, "SegmentsPerGeometry") == 0) {
-        updateCurvedEdgeCountSegmentsParameter();
-    }
 }
 
 /**************************** DrawSketchHandler *******************************************/
@@ -1843,9 +1786,12 @@ void DrawSketchHandler::drawEdit(const std::list<std::vector<Base::Vector2d>>& l
 
 void DrawSketchHandler::drawEdit(const std::vector<Part::Geometry*>& geometries) const
 {
-    static CurveConverter c;
+    const ScreenProjection projection
+        = ViewProviderSketchDrawSketchHandlerAttorney::getCurveTessellationProjection(*sketchgui);
+    const CurveTessellationOptions options = CurveTessellationOptions::fromPreferences();
 
-    auto list = c.toVector2DList(geometries);
+    CurveConverter converter;
+    auto list = converter.toVector2DList(geometries, projection, options);
 
     drawEdit(list);
 }

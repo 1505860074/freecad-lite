@@ -326,35 +326,114 @@ the characters listed here will be drawn using a substitute font.</string>
        </widget>
       </item>
       <item row="8" column="0">
-       <widget class="QLabel" name="label_3">
+       <widget class="QLabel" name="label_curveTessellationScreenError">
         <property name="text">
-         <string>Segments per geometry</string>
+         <string>Curve smoothness (pixels)</string>
         </property>
         <property name="buddy">
-         <cstring>SegmentsPerGeometry</cstring>
+         <cstring>curveTessellationScreenError</cstring>
         </property>
        </widget>
       </item>
       <item row="8" column="1">
-       <widget class="Gui::PrefSpinBox" name="SegmentsPerGeometry">
+       <widget class="Gui::PrefDoubleSpinBox" name="curveTessellationScreenError">
         <property name="toolTip">
-         <string>The number of polygons used for geometry approximation</string>
+         <string>Maximum allowed on-screen deviation between curves and their displayed polyline. Smaller values produce smoother curves.</string>
+        </property>
+        <property name="decimals">
+         <number>2</number>
         </property>
         <property name="minimum">
-         <number>50</number>
+         <double>0.100000000000000</double>
         </property>
         <property name="maximum">
-         <number>1000</number>
+         <double>2.000000000000000</double>
+        </property>
+        <property name="singleStep">
+         <double>0.050000000000000</double>
+        </property>
+        <property name="value">
+         <double>0.500000000000000</double>
         </property>
         <property name="prefEntry" stdset="0">
-         <cstring>SegmentsPerGeometry</cstring>
+         <cstring>CurveTessellationScreenError</cstring>
         </property>
         <property name="prefPath" stdset="0">
-         <cstring>View</cstring>
+         <cstring>Mod/Sketcher/General</cstring>
         </property>
        </widget>
       </item>
-      <item row="9" column="0" colspan="2">
+      <item row="9" column="0">
+       <widget class="QLabel" name="label_curveTessellationMaxSegments">
+        <property name="text">
+         <string>Maximum segments per curve</string>
+        </property>
+        <property name="buddy">
+         <cstring>curveTessellationMaxSegments</cstring>
+        </property>
+       </widget>
+      </item>
+      <item row="9" column="1">
+       <widget class="Gui::PrefSpinBox" name="curveTessellationMaxSegments">
+        <property name="toolTip">
+         <string>Upper limit on the number of segments used to display a single curve.</string>
+        </property>
+        <property name="minimum">
+         <number>64</number>
+        </property>
+        <property name="maximum">
+         <number>16384</number>
+        </property>
+        <property name="singleStep">
+         <number>256</number>
+        </property>
+        <property name="value">
+         <number>4096</number>
+        </property>
+        <property name="prefEntry" stdset="0">
+         <cstring>CurveTessellationMaxSegmentsPerCurve</cstring>
+        </property>
+        <property name="prefPath" stdset="0">
+         <cstring>Mod/Sketcher/General</cstring>
+        </property>
+       </widget>
+      </item>
+      <item row="10" column="0">
+       <widget class="QLabel" name="label_curveTessellationMaxVertices">
+        <property name="text">
+         <string>Maximum curve vertices</string>
+        </property>
+        <property name="buddy">
+         <cstring>curveTessellationMaxVertices</cstring>
+        </property>
+       </widget>
+      </item>
+      <item row="10" column="1">
+       <widget class="Gui::PrefSpinBox" name="curveTessellationMaxVertices">
+        <property name="toolTip">
+         <string>Total vertex budget for all curves in the sketch. When exceeded, visible curves are refined first and off-screen curves use fewer segments.</string>
+        </property>
+        <property name="minimum">
+         <number>10000</number>
+        </property>
+        <property name="maximum">
+         <number>2000000</number>
+        </property>
+        <property name="singleStep">
+         <number>10000</number>
+        </property>
+        <property name="value">
+         <number>300000</number>
+        </property>
+        <property name="prefEntry" stdset="0">
+         <cstring>CurveTessellationMaxVertices</cstring>
+        </property>
+        <property name="prefPath" stdset="0">
+         <cstring>Mod/Sketcher/General</cstring>
+        </property>
+       </widget>
+      </item>
+      <item row="11" column="0" colspan="2">
        <widget class="Gui::PrefCheckBox" name="dialogOnDistanceConstraint">
         <property name="toolTip">
          <string>Opens a dialog to input a value for new dimensional constraints after creation</string>
@@ -373,7 +452,7 @@ the characters listed here will be drawn using a substitute font.</string>
         </property>
        </widget>
       </item>
-      <item row="10" column="0" colspan="2">
+      <item row="12" column="0" colspan="2">
        <widget class="Gui::PrefCheckBox" name="continueMode">
         <property name="toolTip">
          <string>Keeps the current Sketcher tool active after creating geometry</string>
@@ -392,7 +471,7 @@ the characters listed here will be drawn using a substitute font.</string>
         </property>
        </widget>
       </item>
-      <item row="11" column="0" colspan="2">
+      <item row="13" column="0" colspan="2">
        <widget class="Gui::PrefCheckBox" name="constraintMode">
         <property name="toolTip">
          <string>Keeps the current Sketcher constraint tool active after creating geometry</string>
@@ -411,7 +490,7 @@ the characters listed here will be drawn using a substitute font.</string>
         </property>
        </widget>
       </item>
-      <item row="12" column="0" colspan="2">
+      <item row="14" column="0" colspan="2">
        <widget class="Gui::PrefCheckBox" name="checkBoxHideUnits">
         <property name="toolTip">
          <string>Base length units will not be displayed in constraints or cursor coordinates.
@@ -428,7 +507,7 @@ Supports all unit systems except 'US customary' and 'Building US/Euro'.</string>
         </property>
        </widget>
       </item>
-      <item row="13" column="0">
+      <item row="15" column="0">
        <widget class="Gui::PrefCheckBox" name="checkBoxShowCursorCoords">
         <property name="toolTip">
          <string>Shows cursor position coordinates next to the cursor while editing a sketch</string>
@@ -447,7 +526,7 @@ Supports all unit systems except 'US customary' and 'Building US/Euro'.</string>
         </property>
        </widget>
       </item>
-      <item row="14" column="0">
+      <item row="16" column="0">
        <widget class="Gui::PrefCheckBox" name="checkBoxUseSystemDecimals">
         <property name="toolTip">
          <string>Cursor coordinates will use the system decimals setting instead of the short form</string>
@@ -463,7 +542,7 @@ Supports all unit systems except 'US customary' and 'Building US/Euro'.</string>
         </property>
        </widget>
       </item>
-      <item row="15" column="0">
+      <item row="17" column="0">
        <widget class="Gui::PrefCheckBox" name="checkBoxShowDimensionalName">
         <property name="toolTip">
          <string>Shows names of dimensional constraints, if they exist</string>
@@ -482,7 +561,7 @@ Supports all unit systems except 'US customary' and 'Building US/Euro'.</string>
         </property>
        </widget>
       </item>
-      <item row="15" column="1">
+      <item row="17" column="1">
        <widget class="Gui::PrefLineEdit" name="prefDimensionalStringFormat">
         <property name="toolTip">
          <string>The format of the dimensional constraint string presentation.
@@ -505,7 +584,7 @@ Defaults to: %N = %V
         </property>
        </widget>
       </item>
-      <item row="16" column="0" colspan="2">
+      <item row="18" column="0" colspan="2">
        <widget class="Gui::PrefCheckBox" name="checkBoxShowDirectionalAutoConstraintHints">
         <property name="toolTip">
          <string>Shows helper lines for directional autoconstraints such as parallel, perpendicular, and tangent</string>
@@ -524,7 +603,7 @@ Defaults to: %N = %V
         </property>
        </widget>
       </item>
-      <item row="17" column="0" colspan="2">
+      <item row="19" column="0" colspan="2">
        <widget class="Gui::PrefCheckBox" name="roundDatumDefaults">
         <property name="toolTip">
          <string>Prefills the dimension dialog with a rounded value for newly created dimensional constraints</string>
@@ -543,7 +622,7 @@ Defaults to: %N = %V
         </property>
        </widget>
       </item>
-      <item row="18" column="0">
+      <item row="20" column="0">
        <widget class="QLabel" name="label_datumRoundingMaxError">
         <property name="text">
          <string>Maximum rounding deviation</string>
@@ -553,7 +632,7 @@ Defaults to: %N = %V
         </property>
        </widget>
       </item>
-      <item row="18" column="1">
+      <item row="20" column="1">
        <widget class="Gui::PrefDoubleSpinBox" name="datumRoundingMaxError">
         <property name="toolTip">
          <string>Maximum relative deviation allowed when rounding a length. If a single significant digit exceeds it, more digits are kept.</string>
@@ -584,7 +663,7 @@ Defaults to: %N = %V
         </property>
        </widget>
       </item>
-      <item row="19" column="0">
+      <item row="21" column="0">
        <widget class="QLabel" name="label_datumAngleCommonTolerance">
         <property name="text">
          <string>Angle common-angle tolerance</string>
@@ -594,7 +673,7 @@ Defaults to: %N = %V
         </property>
        </widget>
       </item>
-      <item row="19" column="1">
+      <item row="21" column="1">
        <widget class="Gui::PrefDoubleSpinBox" name="datumAngleCommonTolerance">
         <property name="toolTip">
          <string>Angles within this tolerance of a multiple of 15 degrees are rounded to that common angle</string>
@@ -625,7 +704,7 @@ Defaults to: %N = %V
         </property>
        </widget>
       </item>
-      <item row="20" column="0">
+      <item row="22" column="0">
        <widget class="QLabel" name="label_datumAngleRoundingStep">
         <property name="text">
          <string>Angle rounding step</string>
@@ -635,7 +714,7 @@ Defaults to: %N = %V
         </property>
        </widget>
       </item>
-      <item row="20" column="1">
+      <item row="22" column="1">
        <widget class="Gui::PrefDoubleSpinBox" name="datumAngleRoundingStep">
         <property name="toolTip">
          <string>Angles that are not near a common angle are rounded to a multiple of this step</string>
@@ -666,7 +745,7 @@ Defaults to: %N = %V
         </property>
        </widget>
       </item>
-      <item row="21" column="0" colspan="2">
+      <item row="23" column="0" colspan="2">
        <widget class="Gui::PrefCheckBox" name="highlightOpenProfiles">
         <property name="toolTip">
          <string>Highlights open endpoints and curves that are not part of a closed profile while editing a sketch</string>
@@ -923,7 +1002,9 @@ Works only when &quot;Restore camera position after editing&quot; is enabled.</s
   <tabstop>viewScalingFactor</tabstop>
   <tabstop>axisTransparency</tabstop>
   <tabstop>occludedAxisTransparency</tabstop>
-  <tabstop>SegmentsPerGeometry</tabstop>
+  <tabstop>curveTessellationScreenError</tabstop>
+  <tabstop>curveTessellationMaxSegments</tabstop>
+  <tabstop>curveTessellationMaxVertices</tabstop>
   <tabstop>dialogOnDistanceConstraint</tabstop>
   <tabstop>continueMode</tabstop>
   <tabstop>constraintMode</tabstop>

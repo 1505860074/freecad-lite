@@ -484,7 +484,9 @@ void SketcherSettingsDisplay::saveSettings()
     ui->EditSketcherFontSize->onSave();
     ui->ConstraintSymbolSize->onSave();
     ui->viewScalingFactor->onSave();
-    ui->SegmentsPerGeometry->onSave();
+    ui->curveTessellationScreenError->onSave();
+    ui->curveTessellationMaxSegments->onSave();
+    ui->curveTessellationMaxVertices->onSave();
     ui->dialogOnDistanceConstraint->onSave();
     ui->roundDatumDefaults->onSave();
     ui->datumRoundingMaxError->onSave();
@@ -515,7 +517,9 @@ void SketcherSettingsDisplay::loadSettings()
     ui->EditSketcherFontSize->onRestore();
     ui->ConstraintSymbolSize->onRestore();
     ui->viewScalingFactor->onRestore();
-    ui->SegmentsPerGeometry->onRestore();
+    ui->curveTessellationScreenError->onRestore();
+    ui->curveTessellationMaxSegments->onRestore();
+    ui->curveTessellationMaxVertices->onRestore();
     ui->dialogOnDistanceConstraint->onRestore();
     ui->roundDatumDefaults->onRestore();
     ui->datumRoundingMaxError->onRestore();

@@ -23,6 +23,7 @@
 
 #include <vector>
 
+#include "AdaptiveCurveTessellation.h"
 #include "ViewProviderSketch.h"
 
 
@@ -159,6 +160,19 @@ private:
         bool isGroupMember = false
     );
 
+    struct CurveRecord
+    {
+        const Part::Geometry* geometry = nullptr;
+        int layer = 0;
+        int sublayer = 0;
+        bool isLine = false;
+        bool visible = true;
+        bool closed = false;
+        int segments = 0;
+    };
+
+    void enforceVertexBudget();
+
 private:
     /// Reference to ViewProviderSketch in order to access the public and the Attorney Interface
     ViewProviderSketch& viewProvider;
@@ -183,6 +197,9 @@ private:
     GeometryLayerParameters& geometryLayerParameters;
     // Mappings coin geoId
     CoinMapping& coinMapping;
+
+    ScreenProjection screenProjection;
+    std::vector<CurveRecord> curveRecords;
 
     // measurements
     float boundingBoxMaxMagnitude = 100;

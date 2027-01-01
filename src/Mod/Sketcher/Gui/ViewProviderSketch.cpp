@@ -24,6 +24,8 @@
 #include <Inventor/SbBox3f.h>
 #include <Inventor/SbLine.h>
 #include <Inventor/SbTime.h>
+#include <Inventor/SbViewVolume.h>
+#include <Inventor/SbViewportRegion.h>
 #include <Inventor/SoPickedPoint.h>
 #include <Inventor/actions/SoRayPickAction.h>
 #include <Inventor/actions/SoGetBoundingBoxAction.h>
@@ -31,6 +33,7 @@
 #include <Inventor/events/SoKeyboardEvent.h>
 #include <Inventor/lists/SoPickedPointList.h>
 #include <Inventor/nodes/SoCamera.h>
+#include <Inventor/nodes/SoPerspectiveCamera.h>
 #include <Inventor/nodes/SoShapeHints.h>
 #include <Inventor/nodes/SoSeparator.h>
 #include <Inventor/nodes/SoTransform.h>
@@ -43,6 +46,7 @@
 #include <QMessageBox>
 #include <QScreen>
 #include <QTextStream>
+#include <QTimer>
 #include <QToolTip>
 #include <QWindow>
 
@@ -131,20 +135,6 @@ T getSketcherGeneralParameter(const std::string& string, T defaultvalue)
 {
     ParameterGrp::handle hGrp = App::GetApplication().GetParameterGroupByPath(
         "User parameter:BaseApp/Preferences/Mod/Sketcher/General");
-
-    if constexpr (std::is_same_v<decltype(defaultvalue), unsigned int>) {
-        return static_cast<unsigned int>(hGrp->GetUnsigned(string.c_str(), defaultvalue));
-    }
-    else if constexpr (std::is_same_v<decltype(defaultvalue), int>) {
-        return static_cast<int>(hGrp->GetInt(string.c_str(), defaultvalue));
-    }
-}
-
-template<typename T>
-T getPreferencesViewParameter(const std::string& string, T defaultvalue)
-{
-    ParameterGrp::handle hGrp = App::GetApplication().GetParameterGroupByPath(
-        "User parameter:BaseApp/Preferences/View");
 
     if constexpr (std::is_same_v<decltype(defaultvalue), unsigned int>) {
         return static_cast<unsigned int>(hGrp->GetUnsigned(string.c_str(), defaultvalue));
@@ -421,13 +411,6 @@ void ViewProviderSketch::ParameterObserver::initParameters()
               Client.setGridTransparency(static_cast<float>(v) / 100.0f);
           },
           nullptr}},
-        {"SegmentsPerGeometry",
-         {[this](const std::string& string,
-                                         [[maybe_unused]] App::Property* property) {
-              auto v = getPreferencesViewParameter(string, 50); //LINT
-              Client.viewProviderParameters.stdCountSegments = v;
-          },
-          nullptr}},
         {"SketchEdgeColor",
          {[this](const std::string& string, App::Property* property) {
               if (Client.AutoColor.getValue()) {
@@ -694,6 +677,18 @@ ViewProviderSketch::ViewProviderSketch()
 
     cameraSensor.setFunction(&ViewProviderSketch::camSensCB);
 
+    curveTessellationTimer = std::make_unique<QTimer>();
+    curveTessellationTimer->setSingleShot(true);
+    curveTessellationTimer->setInterval(80);
+    QObject::connect(
+        curveTessellationTimer.get(),
+        &QTimer::timeout,
+        curveTessellationTimer.get(),
+        [this]() {
+            updateCurveTessellation();
+        }
+    );
+
     updateColorPropertiesVisibility();
 
     pcSketchFacesToggle->addChild(pcSketchFaces);
@@ -702,6 +697,9 @@ ViewProviderSketch::ViewProviderSketch()
 ViewProviderSketch::~ViewProviderSketch()
 {
     connectionToolWidget.disconnect();
+    if (curveTessellationTimer) {
+        curveTessellationTimer->stop();
+    }
 }
 
 void ViewProviderSketch::slotUndoDocument(const Gui::Document& /*doc*/)
@@ -3607,6 +3605,140 @@ float ViewProviderSketch::getScaleFactor() const
     }
 }
 
+ScreenProjection ViewProviderSketch::getCurveTessellationProjection() const
+{
+    ScreenProjection projection;
+    if (!isInEditMode()) {
+        return projection;
+    }
+
+    Gui::MDIView* mdi = nullptr;
+    if (editCoinManager) {
+        mdi = Gui::Application::Instance->editViewOfNode(editCoinManager->getRootEditNode());
+    }
+    if (!mdi) {
+        mdi = this->getActiveView();
+    }
+    auto* view = qobject_cast<Gui::View3DInventor*>(mdi);
+    if (!view) {
+        return projection;
+    }
+
+    Gui::View3DInventorViewer* viewer = view->getViewer();
+    if (!viewer || !viewer->getSoRenderManager() || !viewer->getSoRenderManager()->getCamera()) {
+        return projection;
+    }
+
+    SoCamera* camera = viewer->getSoRenderManager()->getCamera();
+    const SbViewportRegion viewportRegion = viewer->getSoRenderManager()->getViewportRegion();
+    const SbVec2s viewportSize = viewportRegion.getViewportSizePixels();
+    if (viewportSize[0] <= 0 || viewportSize[1] <= 0) {
+        return projection;
+    }
+
+    const SbViewVolume viewVolume = camera->getViewVolume(
+        viewportRegion.getViewportAspectRatio()
+    );
+    const Base::Placement placement = getEditingPlacement();
+    const Base::Vector3d sketchPosition(placement.getPosition());
+    Base::Rotation sketchRotation(placement.getRotation());
+
+    const auto projectToPixels = [&](double x, double y) {
+        Base::Vector3d position(x, y, 0.0);
+        sketchRotation.multVec(position, position);
+        position = position + sketchPosition;
+
+        SbVec3f normalized;
+        viewVolume.projectToScreen(Base::convertTo<SbVec3f>(position), normalized);
+        return Base::Vector2d(
+            static_cast<double>(normalized[0]) * static_cast<double>(viewportSize[0]),
+            static_cast<double>(normalized[1]) * static_cast<double>(viewportSize[1])
+        );
+    };
+
+    const Base::Vector2d p00 = projectToPixels(0.0, 0.0);
+    const Base::Vector2d p10 = projectToPixels(1.0, 0.0);
+    const Base::Vector2d p01 = projectToPixels(0.0, 1.0);
+    const Base::Vector2d p11 = projectToPixels(1.0, 1.0);
+    const auto isFinite = [](const Base::Vector2d& value) {
+        return std::isfinite(value.x) && std::isfinite(value.y);
+    };
+    if (!isFinite(p00) || !isFinite(p10) || !isFinite(p01) || !isFinite(p11)) {
+        return projection;
+    }
+
+    projection.setFromQuad(
+        p00,
+        p10,
+        p01,
+        p11,
+        camera->getTypeId() == SoPerspectiveCamera::getClassTypeId()
+    );
+
+    if (!isFinite(projection.origin) || !isFinite(projection.ex) || !isFinite(projection.ey)
+        || !std::isfinite(projection.h00) || !std::isfinite(projection.h01)
+        || !std::isfinite(projection.h02) || !std::isfinite(projection.h10)
+        || !std::isfinite(projection.h11) || !std::isfinite(projection.h12)
+        || !std::isfinite(projection.h20) || !std::isfinite(projection.h21)
+        || projection.pixelScale() < 1e-9) {
+        return projection;
+    }
+
+    const Base::BoundBox2d viewportBox = viewer->getViewportOnXYPlaneOfPlacement(
+        getEditingPlacement()
+    );
+    if (viewportBox.IsValid() && !viewportBox.IsInfinite() && viewportBox.Width() > 0.0
+        && viewportBox.Height() > 0.0 && std::isfinite(viewportBox.MinX)
+        && std::isfinite(viewportBox.MaxX) && std::isfinite(viewportBox.MinY)
+        && std::isfinite(viewportBox.MaxY)) {
+        projection.visibleBox = viewportBox;
+        projection.hasVisibleBox = true;
+    }
+
+    projection.valid = true;
+    return projection;
+}
+
+void ViewProviderSketch::scheduleCurveTessellation()
+{
+    if (!curveTessellationTimer || !isInEditMode() || !editCoinManager) {
+        return;
+    }
+
+    curveTessellationTimer->start();
+}
+
+void ViewProviderSketch::updateCurveTessellation()
+{
+    if (!isInEditMode() || !editCoinManager) {
+        return;
+    }
+
+    const ScreenProjection projection = getCurveTessellationProjection();
+    if (!projection.valid) {
+        return;
+    }
+    if (hasLastCurveTessellationProjection
+        && !projectionsDiffer(lastCurveTessellationProjection, projection)) {
+        return;
+    }
+
+    lastCurveTessellationProjection = projection;
+    hasLastCurveTessellationProjection = true;
+
+    editCoinManager->retessellateGeometry();
+
+    Gui::MDIView* mdi = Gui::Application::Instance->editViewOfNode(
+        editCoinManager->getRootEditNode()
+    );
+    if (!mdi) {
+        mdi = this->getActiveView();
+    }
+    if (mdi && mdi->isDerivedFrom<Gui::View3DInventor>()) {
+        static_cast<Gui::View3DInventor*>(mdi)->getViewer()->redraw();
+    }
+}
+
 // This function ensures that the geometry used for drawing takes into account:
 // 1. the OCC mandated weight, which is normalised for non-rational BSplines, but not normalised for
 // rational BSplines. That includes properly sizing for drawing any weight constraint. This function
@@ -3761,6 +3893,12 @@ void ViewProviderSketch::scaleBSplinePoleCirclesAndUpdateSolverAndSketchObjectGe
 void ViewProviderSketch::draw(bool temp /*=false*/, bool rebuildinformationoverlay /*=true*/)
 {
     assert(isInEditMode());
+
+    const ScreenProjection projection = getCurveTessellationProjection();
+    if (projection.valid) {
+        lastCurveTessellationProjection = projection;
+        hasLastCurveTessellationProjection = true;
+    }
 
     // ============== Retrieve geometry to be represented =================================
 
@@ -4557,6 +4695,11 @@ void ViewProviderSketch::unsetEdit(int ModNum)
         return PartGui::ViewProvider2DObject::unsetEdit(ModNum);
     }
 
+    if (curveTessellationTimer) {
+        curveTessellationTimer->stop();
+    }
+    hasLastCurveTessellationProjection = false;
+
     if (dragAutoConstraintHandler) {
         dragAutoConstraintHandler->clear();
     }
@@ -4632,6 +4775,11 @@ void ViewProviderSketch::setEditViewer(Gui::View3DInventorViewer* viewer, int Mo
     if (ModNum != ViewProviderSketch::Default) {
         return PartGui::ViewProvider2DObject::setEditViewer(viewer, ModNum);
     }
+
+    if (curveTessellationTimer) {
+        curveTessellationTimer->stop();
+    }
+    hasLastCurveTessellationProjection = false;
 
     Base::PyGILStateLocker lock;
     // visibility automation: save camera
@@ -4738,6 +4886,11 @@ void ViewProviderSketch::unsetEditViewer(Gui::View3DInventorViewer* viewer)
         return PartGui::ViewProvider2DObject::unsetEditViewer(viewer);
     }
 
+    if (curveTessellationTimer) {
+        curveTessellationTimer->stop();
+    }
+    hasLastCurveTessellationProjection = false;
+
     auto dataPtr = static_cast<VPRender*>(cameraSensor.getData());
     delete dataPtr;
     cameraSensor.setData(nullptr);
@@ -4786,6 +4939,8 @@ void ViewProviderSketch::camSensCB(void* data, SoSensor*)
 
 void ViewProviderSketch::onCameraChanged(SoCamera* cam)
 {
+    scheduleCurveTessellation();
+
     auto rotSk = Base::Rotation(getDocument()->getEditingTransform());// sketch orientation
     auto rotc = cam->orientation.getValue().getValue();
     auto rotCam =

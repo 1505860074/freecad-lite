@@ -44,6 +44,7 @@
 #include <Mod/Sketcher/App/GeoList.h>
 #include <Mod/Sketcher/App/OpenProfileAnalysis.h>
 
+#include "AdaptiveCurveTessellation.h"
 #include "ViewProviderSketchGeometryExtension.h"
 
 
@@ -61,8 +62,8 @@ namespace SketcherGui
  */
 struct DrawingParameters
 {
-    /// Defines the number of segments to use to draw a curved edge
-    int curvedEdgeCountSegments;
+    /// Screen-space adaptive tessellation parameters for curved geometry
+    CurveTessellationOptions curveTessellation;
 
     /** @name Rendering Heights - virtual height introduced in the scenegraph to determine what is
      * drawn on top of what*/
