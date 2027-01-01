@@ -202,7 +202,8 @@ bool Sketch::analyseBlockedGeometry(
     const std::vector<Part::Geometry*>& internalGeoList,
     const std::vector<Constraint*>& constraintList,
     std::vector<bool>& onlyblockedGeometry,
-    std::vector<int>& blockedGeoIds
+    std::vector<int>& blockedGeoIds,
+    const std::set<int>& temporarilyFixedGeoIds
 ) const
 {
     // To understand this function read the documentation in Sketch.h
@@ -212,7 +213,12 @@ bool Sketch::analyseBlockedGeometry(
 
     int geoindex = 0;
     for (auto g : internalGeoList) {
-        if (GeometryFacade::getBlocked(g)) {
+        if (temporarilyFixedGeoIds.find(geoindex) != temporarilyFixedGeoIds.end()) {
+            // Temporarily fixed geometry is always pre-fixed completely. Constraints depending
+            // exclusively on it are skipped while adding constraints, so no post-analysis is needed.
+            onlyblockedGeometry[geoindex] = true;
+        }
+        else if (GeometryFacade::getBlocked(g)) {
             // is it only affected by one constraint, the block constraint (and this is driving), or
             // by any other driving constraint ?
             bool blockOnly = true;
@@ -251,7 +257,8 @@ bool Sketch::analyseBlockedGeometry(
 int Sketch::setUpSketch(
     const std::vector<Part::Geometry*>& GeoList,
     const std::vector<Constraint*>& ConstraintList,
-    int extGeoCount
+    int extGeoCount,
+    const std::set<int>& temporarilyFixedGeoIds
 )
 {
     Base::TimeElapsed start_time;
@@ -286,8 +293,13 @@ int Sketch::setUpSketch(
     // Pre-analysis of blocked geometry (new block constraint) to fix geometry only affected by a
     // block constraint (see comment in Sketch.h)
     std::vector<int> blockedGeoIds;
-    bool doesBlockAffectOtherConstraints
-        = analyseBlockedGeometry(intGeoList, ConstraintList, onlyBlockedGeometry, blockedGeoIds);
+    bool doesBlockAffectOtherConstraints = analyseBlockedGeometry(
+        intGeoList,
+        ConstraintList,
+        onlyBlockedGeometry,
+        blockedGeoIds,
+        temporarilyFixedGeoIds
+    );
 
 #ifdef DEBUG_BLOCK_CONSTRAINT
     if (doesBlockAffectOtherConstraints) {
@@ -338,11 +350,38 @@ int Sketch::setUpSketch(
                 continue;
             }
 
+            bool isUnenforceable = false;
             for (int j = 0; c->hasElement(j); ++j) {
                 if (inGroupGeoIds.count(c->getGeoId(j))) {
-                    unenforceableConstraints[i] = true;
+                    isUnenforceable = true;
                     break;
                 }
+            }
+
+            if (!isUnenforceable && !temporarilyFixedGeoIds.empty()) {
+                // Constraints depending exclusively on temporarily fixed internal geometry (and
+                // external geometry) are already satisfied by the fixed geometry. Including them
+                // would create constraints without free parameters, which the solver diagnoses as
+                // redundant. Constraints involving newly drawn geometry remain enforced.
+                bool involvesTemporarilyFixed = false;
+                bool involvesFreeInternalGeometry = false;
+                for (int j = 0; c->hasElement(j); ++j) {
+                    const int geoId = c->getGeoId(j);
+                    if (geoId < 0 || geoId >= static_cast<int>(intGeoList.size())) {
+                        continue;
+                    }
+                    if (temporarilyFixedGeoIds.find(geoId) != temporarilyFixedGeoIds.end()) {
+                        involvesTemporarilyFixed = true;
+                    }
+                    else {
+                        involvesFreeInternalGeometry = true;
+                    }
+                }
+                isUnenforceable = involvesTemporarilyFixed && !involvesFreeInternalGeometry;
+            }
+
+            if (isUnenforceable) {
+                unenforceableConstraints[i] = true;
             }
         }
 

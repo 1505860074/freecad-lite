@@ -20,6 +20,7 @@
  ******************************************************************************/
 
 #include <QCursor>
+#include <Base/Console.h>
 #include <Base/Parameter.h>
 #include <App/Application.h>
 #include <QLocale>
@@ -166,6 +167,56 @@ void SketcherGui::tryAutoRecomputeIfNotSolve(Sketcher::SketchObject* obj)
 
         if (autoremoveredundants) {
             obj->autoRemoveRedundants();
+        }
+    }
+}
+
+SketcherGui::TemporaryGeometryProtection::TemporaryGeometryProtection(
+    Sketcher::SketchObject* sketch,
+    bool enabled
+)
+    : sketch(sketch)
+{
+    if (!sketch || !enabled) {
+        return;
+    }
+
+    ParameterGrp::handle hGrp = App::GetApplication().GetParameterGroupByPath(
+        "User parameter:BaseApp/Preferences/Mod/Sketcher/General"
+    );
+    if (!hGrp->GetBool("ProtectExistingGeometryOnDrawing", true)) {
+        return;
+    }
+
+    const auto& geometry = sketch->getInternalGeometry();
+    std::vector<int> fixedGeometryIds;
+    fixedGeometryIds.reserve(geometry.size());
+    for (int id = 0; id < static_cast<int>(geometry.size()); ++id) {
+        fixedGeometryIds.push_back(id);
+    }
+
+    if (fixedGeometryIds.empty()) {
+        return;
+    }
+
+    sketch->setTemporaryFixedGeometry(fixedGeometryIds);
+    active = true;
+}
+
+SketcherGui::TemporaryGeometryProtection::~TemporaryGeometryProtection()
+{
+    if (active && sketch) {
+        sketch->clearTemporaryFixedGeometry();
+        try {
+            // Refresh DoF and diagnostics without applying geometry updates after releasing the
+            // temporary fixed geometry, so the displayed constraint state is accurate.
+            sketch->solve(false);
+        }
+        catch (const Base::Exception& e) {
+            Base::Console().error("{}", e.what());
+        }
+        catch (...) {
+            Base::Console().error("Failed to refresh solver diagnostics after drawing.\n");
         }
     }
 }

@@ -61,7 +61,8 @@ SketchSolveStatus SketchObject::moveGeometries(
         lastDoF = solvedSketch.setUpSketch(
             getCompleteGeometry(),
             Constraints.getValues(),
-            getExternalGeometryCount()
+            getExternalGeometryCount(),
+            temporaryFixedGeometry
         );
 
         retrieveSolverDiagnostics();

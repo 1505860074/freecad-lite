@@ -515,35 +515,44 @@ protected:
             unsetCursor();
             resetPositionText();
 
-            try {
-                executeCommands();
+            Sketcher::SketchObject* sketch = sketchgui ? sketchgui->getSketchObject() : nullptr;
 
-                if (sugConstraints.size() > 0) {
-                    beforeCreateAutoConstraints();
+            {
+                // Handlers without auto-constraint slots are editing tools and must not be
+                // protected, as they intentionally modify existing geometry.
+                TemporaryGeometryProtection protection(sketch, !sugConstraints.empty());
 
-                    generateAutoConstraints();
+                try {
+                    executeCommands();
 
-                    createAutoConstraints();
+                    if (sugConstraints.size() > 0) {
+                        beforeCreateAutoConstraints();
+
+                        generateAutoConstraints();
+
+                        createAutoConstraints();
+                    }
+                }
+                catch (const Base::RuntimeError& e) {
+                    // RuntimeError exceptions inside of the block above must provide a translatable
+                    // message. It is reported both to developer (report view) and user
+                    // (notifications area).
+                    Base::Console().error("{}", e.what());
+                }
+
+                // Keep the recompute separate so that everything is drawn even if execution fails
+                // partially
+                try {
+                    tryAutoRecomputeIfNotSolve(sketchgui->getSketchObject());
+                }
+                catch (const Base::RuntimeError& e) {
+                    // RuntimeError exceptions inside of the block above must provide a translatable
+                    // message. It is reported both to developer (report view) and user
+                    // (notifications area).
+                    Base::Console().error("{}", e.what());
                 }
             }
-            catch (const Base::RuntimeError& e) {
-                // RuntimeError exceptions inside of the block above must provide a translatable
-                // message. It is reported both to developer (report view) and user (notifications
-                // area).
-                Base::Console().error("{}", e.what());
-            }
 
-            // Keep the recompute separate so that everything is drawn even if execution fails
-            // partially
-            try {
-                tryAutoRecomputeIfNotSolve(sketchgui->getSketchObject());
-            }
-            catch (const Base::RuntimeError& e) {
-                // RuntimeError exceptions inside of the block above must provide a translatable
-                // message. It is reported both to developer (report view) and user (notifications
-                // area).
-                Base::Console().error("{}", e.what());
-            }
             return handleContinuousMode();
         }
         return false;

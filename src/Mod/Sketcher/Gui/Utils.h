@@ -93,6 +93,30 @@ bool tryAutoRecompute(Sketcher::SketchObject* obj, bool& autoremoveredundants);
 /// is not enabled, then it solves the SketchObject.
 void tryAutoRecomputeIfNotSolve(Sketcher::SketchObject* obj);
 
+/** Temporarily keeps all existing geometry fixed while a drawing operation adds new geometry and
+ * auto constraints. When enabled, the preference ProtectExistingGeometryOnDrawing controls whether
+ * existing geometry is protected. On destruction, protection is removed and solver diagnostics are
+ * refreshed without applying geometry updates.
+ */
+class TemporaryGeometryProtection
+{
+public:
+    TemporaryGeometryProtection(Sketcher::SketchObject* sketch, bool enabled);
+    ~TemporaryGeometryProtection();
+
+    TemporaryGeometryProtection(const TemporaryGeometryProtection&) = delete;
+    TemporaryGeometryProtection& operator=(const TemporaryGeometryProtection&) = delete;
+
+    bool isActive() const
+    {
+        return active;
+    }
+
+private:
+    Sketcher::SketchObject* sketch = nullptr;
+    bool active = false;
+};
+
 // Recomputes and closes a transaction, then resets the transaction id
 void closeAndRecompute(int& tid, bool abort, Sketcher::SketchObject* Obj);
 
