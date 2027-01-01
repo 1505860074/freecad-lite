@@ -6,7 +6,7 @@
       "type": "cppdbg",
       "request": "launch",
       "cwd": "${workspaceFolder}",
-      "program": "${command:cmake.buildDirectory}/tests/Tests_run",
+      "program": "${command:cmake.buildDirectory}/tests/App_tests_run",
       "args": [],
       "environment": [
         {

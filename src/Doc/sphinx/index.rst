@@ -25,14 +25,6 @@ This is the complete python API reference of the FreeCAD application
    Part.rst
    Sketch.rst
    PartDesign.rst
-   Draft.rst
-   DraftVecUtils.rst
-   DraftGeomUtils.rst
-   DraftTrackers.rst
-   DraftSnap.rst
-   DraftWorkingPlane.rst
-   Arch.rst
-   Drawing.rst
 
 * :ref:`genindex`
 * :ref:`modindex`

@@ -95,11 +95,3 @@ DrawMyPart([
     FreeCAD.Vector(68,0,25),
     FreeCAD.Vector(68,200,25),
     ], Base.Vector(0,0,4))
-
-
-circ1= Draft.makeCircle(
-    5,
-    Base.Placement(10,18,10),
-    FreeCAD.Vector(1,0,0))
-
-circ2 = Draft.makeCircle(5)

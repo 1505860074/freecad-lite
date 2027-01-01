@@ -46,7 +46,7 @@
       "label": "Tests: run c++ tests",
       "detail": "Run googletest",
       "type": "shell",
-      "command": "${command:cmake.buildDirectory}/tests/Tests_run",
+      "command": "${command:cmake.buildDirectory}/tests/App_tests_run",
       "group": {
         "kind": "test",
         "isDefault": true
