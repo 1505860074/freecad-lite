@@ -15120,4 +15120,27 @@ treated as shortcut key sequence 'F, F'.</source>
       <translation>贴图</translation>
     </message>
   </context>
+  <context>
+    <name>Gui::AutoTransformDialog</name>
+    <message>
+      <source>Transform</source>
+      <translation>变换</translation>
+    </message>
+    <message>
+      <source>Drag the gizmo or enter an incremental move. Inputs reset after each move. Esc closes the panel and keeps changes.</source>
+      <translation>【FreeCAD Lite 新增】拖动操控器或输入增量位移。每次移动后输入框会归零。按 Esc 关闭面板并保留更改。</translation>
+    </message>
+    <message>
+      <source>Incremental translation</source>
+      <translation>增量平移</translation>
+    </message>
+    <message>
+      <source>Incremental rotation</source>
+      <translation>增量旋转</translation>
+    </message>
+    <message>
+      <source>%1 object(s) selected</source>
+      <translation>已选中 %1 个对象</translation>
+    </message>
+  </context>
 </TS>

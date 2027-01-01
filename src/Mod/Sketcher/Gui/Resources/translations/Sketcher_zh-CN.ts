@@ -990,6 +990,22 @@ invalid constraints, and degenerate geometry</source>
       <source>Modify sketch text constraint</source>
       <translation>修改草图文本约束</translation>
     </message>
+    <message>
+      <source>Smooth Hole Envelope</source>
+      <translation>平滑孔洞外轮廓</translation>
+    </message>
+    <message>
+      <source>Adaptive Lightening Holes</source>
+      <translation>自适应减重孔</translation>
+    </message>
+    <message>
+      <source>Project face as construction geometry</source>
+      <translation>将面投影为构造几何</translation>
+    </message>
+    <message>
+      <source>Remove unclosed geometry</source>
+      <translation>移除未闭合几何</translation>
+    </message>
   </context>
   <context>
     <name>CommandGroup</name>
@@ -2046,6 +2062,42 @@ invalid constraints, and degenerate geometry</source>
       <location filename="../../DrawSketchHandlerText.h" line="747"/>
       <source>%1 pick bottom-right point</source>
       <translation>%1 请拾取右下角点</translation>
+    </message>
+    <message>
+      <source>No active sketch</source>
+      <translation>没有活动草图</translation>
+    </message>
+    <message>
+      <source>Open a sketch in edit mode before running this command.</source>
+      <translation>请先打开一张草图并进入编辑模式，再运行此命令。</translation>
+    </message>
+    <message>
+      <source>Select hole loops and optional guide curves from the active sketch.</source>
+      <translation>请从当前活动草图中选择孔洞环以及可选的引导曲线。</translation>
+    </message>
+    <message>
+      <source>Nothing selected</source>
+      <translation>未选择任何内容</translation>
+    </message>
+    <message>
+      <source>Select at least one closed hole loop (or a segment of a closed loop). Open curves can additionally be selected as guide edges.</source>
+      <translation>请至少选择一个闭合孔洞环（或闭合环上的一段曲线）。还可以同时选择开放曲线作为引导边。</translation>
+    </message>
+    <message>
+      <source>No closed regions</source>
+      <translation>没有闭合区域</translation>
+    </message>
+    <message>
+      <source>This sketch has no closed planar region. Draw or select a closed boundary first.</source>
+      <translation>当前草图中没有闭合平面区域，请先绘制或选择闭合边界。</translation>
+    </message>
+    <message>
+      <source>Removed, trimmed or cleaned %1 sketch geometry element(s)</source>
+      <translation>已移除、修剪或清理 %1 个草图几何元素</translation>
+    </message>
+    <message>
+      <source>No unclosed geometry found</source>
+      <translation>未发现未闭合几何</translation>
     </message>
   </context>
   <context>
@@ -3195,6 +3247,14 @@ This setting is only for the toolbar. Whichever you choose, all tools are always
       <source>Position and dimensions</source>
       <translation>位置和尺寸</translation>
     </message>
+    <message>
+      <source>Automatically deactivates the newest redundant constraint and shows it greyed out</source>
+      <translation>【FreeCAD Lite 新增】自动停用最新添加的冗余约束，并将其显示为灰色。</translation>
+    </message>
+    <message>
+      <source>Auto-deactivate redundant constraints (grey)</source>
+      <translation>自动停用冗余约束（灰色）</translation>
+    </message>
   </context>
   <context>
     <name>SketcherGui::SketcherSettingsDisplay</name>
@@ -4218,6 +4278,10 @@ This is done by analyzing the sketch geometries and constraints.</source>
       <source>Missing external geometry</source>
       <translation>缺少外部几何体</translation>
     </message>
+    <message>
+      <source>Auto-deactivated redundant constraints (inactive, grey):</source>
+      <translation>已自动停用的冗余约束（未激活，灰色）：</translation>
+    </message>
   </context>
   <context>
     <name>Sketcher_BSplineDecreaseKnotMultiplicity</name>
@@ -5229,6 +5293,26 @@ The grid spacing changes if it becomes smaller than the specified pixel size.</s
       <location filename="../../DrawSketchHandlerText.h" line="182"/>
       <source>Failed to add text</source>
       <translation>添加文本失败</translation>
+    </message>
+    <message>
+      <source>Smooth Hole Envelope</source>
+      <translation>平滑孔洞外轮廓</translation>
+    </message>
+    <message>
+      <source>Adaptive Lightening Holes</source>
+      <translation>自适应减重孔</translation>
+    </message>
+    <message>
+      <source>Projection failed</source>
+      <translation>投影失败</translation>
+    </message>
+    <message>
+      <source>The selected face could not be projected onto the sketch plane</source>
+      <translation>无法将所选面投影到草图平面</translation>
+    </message>
+    <message>
+      <source>Failed to remove unclosed geometry</source>
+      <translation>移除未闭合几何失败</translation>
     </message>
   </context>
   <context>
@@ -8727,6 +8811,310 @@ Note: While the Text constraint is active, any constraints applied directly to t
       <location filename="../../EditTextDialog.cpp" line="73"/>
       <source>The original font '%1' is not found on your system. A default font has been selected.</source>
       <translation>在您的系统中未找到原始字体 '%1'。已选择默认字体。</translation>
+    </message>
+  </context>
+  <context>
+    <name>CmdSketcherSmoothHoleEnvelope</name>
+    <message>
+      <source>Smooth Hole Envelope</source>
+      <translation>平滑孔洞外轮廓</translation>
+    </message>
+    <message>
+      <source>Create a smooth outer contour around the selected holes, optionally using selected open curves as exact guide edges</source>
+      <translation>【FreeCAD Lite 新增】围绕选中的孔洞生成平滑外轮廓，可选地将选中的开放曲线作为精确引导边。</translation>
+    </message>
+  </context>
+  <context>
+    <name>CmdSketcherAdaptiveHoles</name>
+    <message>
+      <source>Adaptive Lightening Holes</source>
+      <translation>自适应减重孔</translation>
+    </message>
+    <message>
+      <source>Interactively pick closed planar regions and generate adaptive lightening holes inside them without constraints</source>
+      <translation>【FreeCAD Lite 新增】交互选择闭合平面区域，在区域内部自适应生成减重孔，不添加约束。</translation>
+    </message>
+  </context>
+  <context>
+    <name>CmdSketcherProjectFaceConstruction</name>
+    <message>
+      <source>Project Face as Construction Geometry</source>
+      <translation>将面投影为构造几何</translation>
+    </message>
+    <message>
+      <source>Projects a face of another object onto the sketch plane as editable construction geometry</source>
+      <translation>【FreeCAD Lite 新增】将其他对象的面投影到草图平面，生成可编辑的构造几何。</translation>
+    </message>
+  </context>
+  <context>
+    <name>CmdSketcherRemoveUnclosedGeometry</name>
+    <message>
+      <source>Remove Unclosed Geometry</source>
+      <translation>移除未闭合几何</translation>
+    </message>
+    <message>
+      <source>Removes geometry that is not part of a closed profile, trims dangling parts, and deletes isolated unused points</source>
+      <translation>【FreeCAD Lite 新增】移除不属于闭合轮廓的几何，修剪悬空部分，并删除孤立的未使用点。</translation>
+    </message>
+  </context>
+  <context>
+    <name>CmdSketcherOpenProfileHighlight</name>
+    <message>
+      <source>Toggle Open Profile Highlighting</source>
+      <translation>切换开放轮廓高亮</translation>
+    </message>
+    <message>
+      <source>Toggles highlighting of open endpoints and unclosed profile curves while editing a sketch</source>
+      <translation>【FreeCAD Lite 新增】切换在草图编辑时高亮显示开放端点和未闭合轮廓曲线。</translation>
+    </message>
+  </context>
+  <context>
+    <name>SmoothEnvelopeDialog</name>
+    <message>
+      <source>Smooth Hole Envelope</source>
+      <translation>平滑孔洞外轮廓</translation>
+    </message>
+    <message>
+      <source>Creates a single smooth outer contour around the selected holes. Selected open curves act as exact guide edges; all other ordinary geometry is avoided as obstacles. No sketch constraints are added.</source>
+      <translation>【FreeCAD Lite 新增】围绕选中的孔洞生成单条平滑外轮廓。选中的开放曲线作为精确引导边，其他普通几何作为障碍物避让；不会向草图添加任何约束。</translation>
+    </message>
+    <message>
+      <source>Minimum distance from holes and obstacles to the generated contour.</source>
+      <translation>【FreeCAD Lite 新增】生成轮廓到孔洞和障碍物的最小距离。</translation>
+    </message>
+    <message>
+      <source>Outer offset d:</source>
+      <translation>外扩距离 d：</translation>
+    </message>
+    <message>
+      <source>Rounding and valley-filling radius. Larger values produce a rounder, smoother contour with shallower hollows.</source>
+      <translation>【FreeCAD Lite 新增】圆角与填谷半径。数值越大，轮廓越圆滑，凹陷越浅。</translation>
+    </message>
+    <message>
+      <source>Smoothing radius r:</source>
+      <translation>平滑半径 r：</translation>
+    </message>
+    <message>
+      <source>Contour ready. Press OK to add the generated curves.</source>
+      <translation>轮廓已生成，点击“确定”将生成的曲线添加到草图。</translation>
+    </message>
+  </context>
+  <context>
+    <name>HoleLayoutWidget</name>
+    <message>
+      <source>Hover a closed planar region and click to select or deselect it. Selected regions share the parameters below and are previewed live. Press OK to add all generated holes without constraints.</source>
+      <translation>【FreeCAD Lite 新增】将鼠标悬停在闭合平面区域上并点击以选择或取消选择。选中的区域共用下方参数并实时预览。点击“确定”将生成的所有孔添加到草图，不添加约束。</translation>
+    </message>
+    <message>
+      <source>Circle</source>
+      <translation>圆形</translation>
+    </message>
+    <message>
+      <source>Rounded triangle</source>
+      <translation>圆角三角形</translation>
+    </message>
+    <message>
+      <source>Slot / obround</source>
+      <translation>长圆孔 / 腰形孔</translation>
+    </message>
+    <message>
+      <source>Rounded rectangle</source>
+      <translation>圆角矩形</translation>
+    </message>
+    <message>
+      <source>Regular hexagon</source>
+      <translation>正六边形</translation>
+    </message>
+    <message>
+      <source>Ellipse</source>
+      <translation>椭圆</translation>
+    </message>
+    <message>
+      <source>Pattern:</source>
+      <translation>图案：</translation>
+    </message>
+    <message>
+      <source>Minimum allowed longest-direction outer size of each hole.</source>
+      <translation>【FreeCAD Lite 新增】每个孔在最长方向上允许的最小外接尺寸。</translation>
+    </message>
+    <message>
+      <source>Maximum allowed longest-direction outer size of each hole.</source>
+      <translation>【FreeCAD Lite 新增】每个孔在最长方向上允许的最大外接尺寸（最大跨度）。</translation>
+    </message>
+    <message>
+      <source>Minimum distance from the region boundary and all existing geometry.</source>
+      <translation>【FreeCAD Lite 新增】生成孔到区域边界及所有已有几何的最小距离。</translation>
+    </message>
+    <message>
+      <source>Minimum distance between any two generated holes.</source>
+      <translation>【FreeCAD Lite 新增】任意两个生成孔之间的最小间距。</translation>
+    </message>
+    <message>
+      <source>Minimum corner radius. Each hole automatically varies inside the range.</source>
+      <translation>【FreeCAD Lite 新增】最小圆角半径。每个孔的圆角会在给定范围内自动变化。</translation>
+    </message>
+    <message>
+      <source>Maximum corner radius. Each hole automatically varies inside the range.</source>
+      <translation>【FreeCAD Lite 新增】最大圆角半径。每个孔的圆角会在给定范围内自动变化。</translation>
+    </message>
+    <message>
+      <source>Slot width equals twice the corner radius. Radius must stay inside this range.</source>
+      <translation>【FreeCAD Lite 新增】长圆孔的宽度等于圆角半径的两倍，圆角半径必须保持在该范围内。</translation>
+    </message>
+    <message>
+      <source>Minimum size:</source>
+      <translation>最小尺寸：</translation>
+    </message>
+    <message>
+      <source>Maximum span:</source>
+      <translation>最大跨度：</translation>
+    </message>
+    <message>
+      <source>Border distance:</source>
+      <translation>边框距离：</translation>
+    </message>
+    <message>
+      <source>Minimum hole spacing:</source>
+      <translation>最小孔间距：</translation>
+    </message>
+    <message>
+      <source>Corner radius min:</source>
+      <translation>最小圆角半径：</translation>
+    </message>
+    <message>
+      <source>Corner radius max:</source>
+      <translation>最大圆角半径：</translation>
+    </message>
+    <message>
+      <source>Cancel</source>
+      <translation>取消</translation>
+    </message>
+    <message>
+      <source>OK</source>
+      <translation>确定</translation>
+    </message>
+  </context>
+  <context>
+    <name>SketcherGui::DrawSketchHandlerHoleLayout</name>
+    <message>
+      <source>Adaptive Lightening Holes</source>
+      <translation>自适应减重孔</translation>
+    </message>
+    <message>
+      <source>No closed planar regions were found in this sketch.</source>
+      <translation>当前草图中没有闭合平面区域。</translation>
+    </message>
+    <message>
+      <source>Hover a closed planar region in the sketch and click to select it. Click a selected region again to deselect it.</source>
+      <translation>【FreeCAD Lite 新增】将鼠标悬停在草图中的闭合平面区域上并点击选择，再次点击已选区域可取消选择。</translation>
+    </message>
+    <message>
+      <source>Selected region %1: %2</source>
+      <translation>区域 %1：%2</translation>
+    </message>
+    <message>
+      <source>Minimum size must be greater than zero.</source>
+      <translation>最小尺寸必须大于零。</translation>
+    </message>
+    <message>
+      <source>Maximum span must be greater than or equal to the minimum size.</source>
+      <translation>最大跨度必须大于或等于最小尺寸。</translation>
+    </message>
+    <message>
+      <source>Border distance cannot be negative.</source>
+      <translation>边框距离不能为负数。</translation>
+    </message>
+    <message>
+      <source>Minimum hole spacing cannot be negative.</source>
+      <translation>最小孔间距不能为负数。</translation>
+    </message>
+    <message>
+      <source>Corner radius range is invalid (maximum must be &gt;= minimum and both &gt;= 0).</source>
+      <translation>圆角半径范围无效（最大值必须大于或等于最小值，且两者都不能为负数）。</translation>
+    </message>
+    <message>
+      <source>Slot pattern requires a positive corner radius range (slot width is 2 x radius).</source>
+      <translation>长圆孔图案要求圆角半径范围大于零（长圆孔宽度为半径的 2 倍）。</translation>
+    </message>
+    <message>
+      <source>Corner radius minimum is too large for the selected pattern and maximum span.</source>
+      <translation>当前所选图案和最大跨度下，最小圆角半径过大。</translation>
+    </message>
+    <message>
+      <source>Select at least one closed planar region.</source>
+      <translation>请至少选择一个闭合平面区域。</translation>
+    </message>
+    <message>
+      <source>The sketch has no closed planar regions.</source>
+      <translation>草图中没有闭合平面区域。</translation>
+    </message>
+    <message>
+      <source>Invalid region selection.</source>
+      <translation>区域选择无效。</translation>
+    </message>
+    <message>
+      <source>Unexpected error while computing holes.</source>
+      <translation>计算减重孔时发生意外错误。</translation>
+    </message>
+    <message>
+      <source>Hole generation failed: %1</source>
+      <translation>减重孔生成失败：%1</translation>
+    </message>
+    <message>
+      <source>No holes generated: no selected region can fit the minimum hole size.</source>
+      <translation>未生成孔：所选区域均无法容纳最小尺寸的孔。</translation>
+    </message>
+    <message>
+      <source>Generated %1 hole(s) in %2 region(s).</source>
+      <translation>已生成 %1 个孔，覆盖 %2 个区域。</translation>
+    </message>
+    <message>
+      <source>Skipped %1 region(s) that could not fit the minimum hole size.</source>
+      <translation>跳过 %1 个无法容纳最小尺寸孔的区域。</translation>
+    </message>
+    <message>
+      <source>Skipped %1 narrow sub-region(s).</source>
+      <translation>跳过 %1 个狭窄子区域。</translation>
+    </message>
+    <message>
+      <source>Region skipped: degenerate boundary.</source>
+      <translation>跳过区域：边界退化。</translation>
+    </message>
+    <message>
+      <source>Region skipped: empty area.</source>
+      <translation>跳过区域：面积为零。</translation>
+    </message>
+    <message>
+      <source>Region skipped: no hole of the requested minimum size fits.</source>
+      <translation>跳过区域：放不下所要求的最小尺寸孔。</translation>
+    </message>
+    <message>
+      <source>Region skipped.</source>
+      <translation>跳过该区域。</translation>
+    </message>
+    <message>
+      <source>Generated %1 hole(s); %2 narrow sub-region(s) skipped.</source>
+      <translation>已生成 %1 个孔；跳过 %2 个狭窄子区域。</translation>
+    </message>
+  </context>
+  <context>
+    <name>SketcherGui::DrawSketchHandlerProjectFace</name>
+    <message>
+      <source>%1 pick a face to project as construction geometry</source>
+      <comment>Sketcher Project Face: hint</comment>
+      <translation>%1 请选择要投影为构造几何的面</translation>
+    </message>
+    <message>
+      <source>%1 finish</source>
+      <comment>Sketcher Project Face: hint</comment>
+      <translation>%1 完成</translation>
+    </message>
+  </context>
+  <context>
+    <name>SketcherGui::FaceProjectionSelection</name>
+    <message>
+      <source>Only faces can be projected as construction geometry</source>
+      <translation>只能将面投影为构造几何</translation>
     </message>
   </context>
 </TS>
