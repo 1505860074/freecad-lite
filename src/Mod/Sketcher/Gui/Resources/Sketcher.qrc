@@ -291,6 +291,7 @@
         <file>icons/tools/Sketcher_Move.svg</file>
         <file>icons/tools/Sketcher_RectangularArray.svg</file>
         <file>icons/tools/Sketcher_RemoveAxesAlignment.svg</file>
+        <file>icons/tools/Sketcher_RemoveUnclosedGeometry.svg</file>
         <file>icons/tools/Sketcher_SelectConflictingConstraints.svg</file>
         <file>icons/tools/Sketcher_SelectConstraints.svg</file>
         <file>icons/tools/Sketcher_SelectElementsAssociatedWithConstraints.svg</file>

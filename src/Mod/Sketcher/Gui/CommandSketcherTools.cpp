@@ -26,6 +26,7 @@
 #include <QApplication>
 #include <QClipboard>
 #include <QMessageBox>
+#include <QStatusBar>
 
 #include <Inventor/SbString.h>
 
@@ -2170,6 +2171,71 @@ bool CmdSketcherRectangularArray::isActive()
 
 // ================================================================================
 
+DEF_STD_CMD_A(CmdSketcherRemoveUnclosedGeometry)
+
+CmdSketcherRemoveUnclosedGeometry::CmdSketcherRemoveUnclosedGeometry()
+    : Command("Sketcher_RemoveUnclosedGeometry")
+{
+    sAppModule = "Sketcher";
+    sGroup = "Sketcher";
+    sMenuText = QT_TR_NOOP("Remove Unclosed Geometry");
+    sToolTipText = QT_TR_NOOP("Removes geometry that is not part of a closed profile, trims "
+                              "dangling parts, and deletes isolated unused points");
+    sWhatsThis = "Sketcher_RemoveUnclosedGeometry";
+    sStatusTip = sToolTipText;
+    sPixmap = "Sketcher_RemoveUnclosedGeometry";
+    sAccel = "";
+    eType = ForEdit;
+}
+
+void CmdSketcherRemoveUnclosedGeometry::activated(int iMsg)
+{
+    Q_UNUSED(iMsg);
+    Sketcher::SketchObject* Obj = getSketchObject();
+    if (!Obj) {
+        return;
+    }
+
+    int changedCount = 0;
+    try {
+        openCommand(QT_TRANSLATE_NOOP("Command", "Remove unclosed geometry"));
+        changedCount = Obj->removeUnclosedGeometry();
+        if (changedCount > 0) {
+            commitCommand();
+        }
+        else {
+            abortCommand();
+        }
+    }
+    catch (const Base::Exception& e) {
+        Gui::NotifyUserError(
+            Obj,
+            QT_TRANSLATE_NOOP("Notifications", "Failed to remove unclosed geometry"),
+            e.what()
+        );
+        abortCommand();
+        return;
+    }
+
+    if (changedCount > 0) {
+        tryAutoRecomputeIfNotSolve(Obj);
+    }
+
+    const QString message = changedCount > 0
+        ? QObject::tr("Removed, trimmed or cleaned %1 sketch geometry element(s)").arg(changedCount)
+        : QObject::tr("No unclosed geometry found");
+    if (QStatusBar* statusBar = Gui::getMainWindow()->statusBar()) {
+        statusBar->showMessage(message, 5000);
+    }
+}
+
+bool CmdSketcherRemoveUnclosedGeometry::isActive()
+{
+    return isCommandActive(getActiveGuiDocument());
+}
+
+// ================================================================================
+
 DEF_STD_CMD_A(CmdSketcherDeleteAllGeometry)
 
 CmdSketcherDeleteAllGeometry::CmdSketcherDeleteAllGeometry()
@@ -2630,6 +2696,7 @@ void CreateSketcherCommandsConstraintAccel()
     rcCmdMgr.addCommand(new CmdSketcherMove());
     rcCmdMgr.addCommand(new CmdSketcherCompCopy());
     rcCmdMgr.addCommand(new CmdSketcherRectangularArray());
+    rcCmdMgr.addCommand(new CmdSketcherRemoveUnclosedGeometry());
     rcCmdMgr.addCommand(new CmdSketcherDeleteAllGeometry());
     rcCmdMgr.addCommand(new CmdSketcherDeleteAllConstraints());
     rcCmdMgr.addCommand(new CmdSketcherRemoveAxesAlignment());

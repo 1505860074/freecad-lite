@@ -204,6 +204,10 @@ public:
     int delGeometries(InputIt first, InputIt last, DeleteOptions options = DeleteOption::UpdateGeometry);
     /// deletes all the elements/constraints of the sketch except for external geometry
     int deleteAllGeometry(DeleteOptions options = DeleteOption::UpdateGeometry);
+    /// Removes geometry not belonging to any closed profile, trims dangling parts of curves
+    /// that still belong to a closed profile, and deletes completely unused isolated points.
+    /// Returns the number of geometries that were removed, trimmed, or deleted as isolated points.
+    int removeUnclosedGeometry(DeleteOptions options = DeleteOption::UpdateGeometry);
     /// deletes all the constraints of the sketch
     int deleteAllConstraints(DeleteOptions options = DeleteOption::UpdateGeometry);
     /// add all constraints in the list

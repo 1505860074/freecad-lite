@@ -143,6 +143,23 @@ class SketchObject(Part2DObject):
         deleteAllGeometry()
         """
 
+    def removeUnclosedGeometry(self, no_solve: bool = False, /) -> int:
+        """
+        Remove geometry that does not belong to any closed profile.
+
+        Removes unclosed curves, trims dangling parts of curves that still belong to a closed
+        profile, and deletes completely unused isolated points. Construction geometry, external
+        geometry and internal alignment geometry are not removed.
+
+        removeUnclosedGeometry(no_solve:bool=False)
+
+            Args:
+                no_solve: If True, do not solve the sketch after the operation.
+
+            Returns:
+                The number of geometries removed, trimmed, or deleted as isolated points.
+        """
+
     def detectDegeneratedGeometries(self, tolerance: float, /) -> int:
         """
         Detect degenerated geometries. A curve geometry is considered degenerated

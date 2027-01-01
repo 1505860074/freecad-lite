@@ -78,6 +78,9 @@ SET(Features_SRCS
     SketchAnalysis.cpp
     OpenProfileAnalysis.h
     OpenProfileAnalysis.cpp
+    OpenGeometryCleanup.h
+    OpenGeometryCleanup.cpp
+    SketchObjectCleanup.cpp
     Analyse.h
     PythonConverter.cpp
     PythonConverter.h
