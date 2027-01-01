@@ -1642,7 +1642,7 @@ void EditModeCoinManager::retessellateGeometry()
     updateOverlayParameters();
     processGeometryInformationOverlay(geolistfacade);
 
-    updateGeometryColor(
+    pEditModeGeometryCoinManager->updateGeometryColor(
         geolistfacade,
         ViewProviderSketchCoinAttorney::isSketchInvalid(viewProvider)
     );

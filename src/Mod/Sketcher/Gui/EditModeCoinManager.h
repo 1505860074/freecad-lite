@@ -368,8 +368,6 @@ private:
     // updates the parameters to be used for the Overlay information layer
     void updateOverlayParameters();
 
-    void updateGeometryColor(const GeoListFacade& geolistfacade, bool issketchinvalid);
-
     // causes the ViewProvider to draw
     void redrawViewProvider();
 
