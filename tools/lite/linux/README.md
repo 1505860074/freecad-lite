@@ -5,7 +5,7 @@
 ## 目录内容
 
 - `build_lite.sh`：Linux 唯一构建入口，配置、编译、安装精简版 FreeCAD，随后修正 RUNPATH、裁剪运行时环境并应用配置
-- `post_install.py`：修正 `RUNPATH`、清理隐藏/删除模块的前端和测试资源、裁剪头文件/静态库/文档/VTK/无用绑定、安装 `LiteTools`
+- `post_install.py`：修正 `RUNPATH`、清理旧版安装残留（已删除模块与旧偏好包模板）、裁剪头文件/静态库/文档/无用 VTK 与绑定、安装 `LiteTools`
 - `apply_profile.py`：备份并更新 `~/.config/FreeCAD/v27-1/user.cfg`，安装宏、快捷键、工具栏、模板和 `LiteTools`
 - `smoke_test.sh`：完整冒烟测试（安装检查、无界面、GUI、宏、模板、OpenSCAD 预览）
 - `tests/`：冒烟测试脚本
@@ -89,14 +89,13 @@ python3 tools/lite/test_runner.py \
 
 - 默认工作台：`PartDesign`
 - 工作台：只显示 `PartDesign / Part / Sketcher / Assembly / Spreadsheet / Mesh`
-- 隐藏前端：`Draft / TechDraw / Measure / Material` 仅保留后端
 - 树视图：关闭同步选择、同步视图、树预选和自动展开
 - 3D 视图：关闭预选高亮；显示曲面精度放宽为 `MeshDeviation=0.5`、`MeshAngularDeflection=30`（不影响导出）
 - 大文档（默认 ≥1000 对象）：打开后自动冻结自动重算并折叠模型树
   - 阈值和开关：`BaseApp/Preferences/LiteTools`
 - 保存：压缩级别 3、二进制 BRep、关闭缩略图；同一路径再次保存时未修改的 `PropertyPartShape` 形状复用旧 FCStd 压缩条目，默认外观不再写独立小文件，保存期间显示进度并阻止重入
 - 导出：STL 默认 tolerance `0.05 mm`；STEP/IGES 默认单位 mm 且关闭选项对话框
-- 测量：使用 `MeasureSelection` 宏，不启用 Measure 工作台前端
+- 测量：保留 `Measure` 模块的测量命令与 QuickMeasure 状态栏，不注册独立工作台入口；`MeasureSelection` 宏仍可直接测量所选对象
 
 ## 宏和快捷键
 

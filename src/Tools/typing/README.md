@@ -108,8 +108,8 @@ The source-adjacent `src/App/PropertyPythonContracts.pyi` contains the Python
 getter/setter behavior at `App::Property*` conversion roots and override
 points. `stubgen` parses that file and renders its aliases into the generated
 `FreeCAD` module stub, so `src/App/FreeCAD.module.pyi` does not duplicate the
-property vocabulary. Draft and BIM protocols may still narrow these generic
-contracts when their workbench invariants are stronger.
+property vocabulary. Workbench-specific protocols may still narrow these
+generic contracts when their invariants are stronger.
 
 `stubgen/type_hierarchy.py` discovers FreeCAD's C++ TypeId graph.
 `stubgen/property_hierarchy.py` projects that graph onto `App::Property*`

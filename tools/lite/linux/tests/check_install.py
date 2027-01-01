@@ -61,7 +61,7 @@ for m in missing[:10]:
     print("  ", m)
 
 mods = sorted(d for d in os.listdir(os.path.join(PREFIX, "Mod")) if os.path.isdir(os.path.join(PREFIX, "Mod", d)))
-expected = {"Assembly", "Draft", "Import", "LiteTools", "Material", "Measure", "Mesh", "Part", "PartDesign", "Sketcher", "Spreadsheet", "TechDraw", "Show", "pivy"}
+expected = {"Assembly", "Import", "LiteTools", "Measure", "Mesh", "Part", "PartDesign", "Sketcher", "Spreadsheet", "Show", "pivy"}
 extra = [m for m in mods if m not in expected]
 missing_mods = [m for m in expected if m not in mods]
 check(not extra, "no unexpected Mod directories: " + repr(extra))

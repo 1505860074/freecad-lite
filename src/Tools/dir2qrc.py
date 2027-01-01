@@ -53,17 +53,9 @@ locations = [
     ["../Gui/Language", "translation.qrc", ' prefix="/translations"'],
     ["../Gui/Icons", "resource.qrc", ' prefix="/icons"'],
     ["../Mod/Assembly/Gui/Resources", "Assembly.qrc"],
-    ["../Mod/Complete/Gui/Resources", "Complete.qrc"],
-    ["../Mod/Draft/Resources", "Draft.qrc"],
-    ["../Mod/Fem/Gui/Resources", "Fem.qrc"],
-    ["../Mod/Image/Gui/Resources", "Image.qrc"],
     ["../Mod/Mesh/Gui/Resources", "Mesh.qrc"],
-    ["../Mod/MeshPart/Gui/Resources", "MeshPart.qrc"],
     ["../Mod/Part/Gui/Resources", "Part.qrc"],
     ["../Mod/PartDesign/Gui/Resources", "PartDesign.qrc"],
-    ["../Mod/Points/Gui/Resources", "Points.qrc"],
-    ["../Mod/ReverseEngineering/Gui/Resources", "ReverseEngineering.qrc"],
-    ["../Mod/Robot/Gui/Resources", "Robot.qrc"],
     ["../Mod/Sketcher/Gui/Resources", "Sketcher.qrc"],
 ]
 

@@ -3,8 +3,8 @@
 """Post-install cleanup and packaging for FreeCAD Lite.
 
   * fixes RUNPATH so nothing points to the old /opt/freecad build environment
-  * removes stale frontend/test resources of hidden or removed modules
-  * prunes headers, static libraries, docs, VTK and broken optional bindings
+  * removes stale files left behind by older Lite installs
+  * prunes headers, static libraries, docs, unused VTK payload and optional bindings
   * installs the LiteTools startup module into <prefix>/Mod/LiteTools
 """
 
@@ -19,19 +19,16 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OLD_PREFIX = "/opt/freecad"
 LIBCLEAN_PREFIX = "/opt/freecad-lite"
 
+# Files and directories left behind by older Lite installs. The modules below
+# are no longer part of the source tree, so cmake --install cannot remove their
+# previously installed files from an existing prefix.
 STALE_PATHS = [
-    "Mod/Draft/drafttests",
-    "Mod/Draft/TestDraft.py",
-    "Mod/Draft/TestDraftGui.py",
-    "Mod/Measure/MassPropertiesGui.py",
-    "Mod/Material/MaterialEditor.py",
-    "Mod/Material/TestMaterialsApp.py",
-    "Mod/Material/TestMaterialsGui.py",
-    "Mod/Material/materialtests",
-    "Mod/TechDraw/TDTest",
-    "Mod/TechDraw/TestTechDrawApp.py",
-    "Mod/TechDraw/TestTechDrawGui.py",
+    "Mod/Draft",
+    "Mod/Material",
+    "Mod/TechDraw",
     "Mod/Tux",
+    "share/Mod/Draft",
+    "share/Mod/Material",
     "share/Mod/TechDraw",
     "share/examples/ArchDetail.FCStd",
     "share/examples/BIMExample.FCStd",

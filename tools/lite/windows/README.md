@@ -51,13 +51,10 @@ python tools\lite\windows\apply_profile.py
 
 | 开关 | 作用 |
 | --- | --- |
-| `-DENABLE_DEVELOPER_TESTS=OFF` | 跳过 `tests/` 下 13 个测试程序（约 218 个 `.obj`） |
-| `-DBUILD_TECHDRAW=OFF` | 跳过 TechDraw 后端（约 98 个 `.obj`；GUI 本就不编译） |
-| `-DBUILD_MATERIAL=OFF` | 跳过 `Materials`/`MatGui`（约 62 个 `.obj`） |
-| `-DBUILD_MEASURE=OFF` | 配合关闭 TechDraw 使用（约 20 个 `.obj`；`MeasureSelection` 宏只依赖 `Part`） |
+| `-DENABLE_DEVELOPER_TESTS=OFF` | 跳过 `tests/` 下的测试程序 |
 | `-DFREECAD_VERSION_INCLUDE_GIT=OFF` | 避免每次 git 提交后因版本号变化触发增量重编 |
 
-前四项合计约少编 400 个 `.obj`（约 13%），全量编译时间估计省 10–15%。`Mesh`、`Import`、`Spreadsheet`、`Assembly`、`Part`、`PartDesign`、`Sketcher`、`Show` 必须保留。`build_lite.ps1` 默认不传这些开关；以上尚未实际重新配置和编译验证。
+精简版固定包含 `Assembly`、`Import`、`Measure`、`Mesh`、`Part`、`PartDesign`、`Show`、`Sketcher`、`Spreadsheet`；其余工作台模块已从源码树移除，不再提供单独的关闭开关。`build_lite.ps1` 默认不传这些开关；以上尚未实际重新配置和编译验证。
 
 ## 大文档打开优化
 

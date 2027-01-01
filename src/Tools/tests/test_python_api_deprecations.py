@@ -188,7 +188,7 @@ class PythonApiDeprecationsTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             for relative_path in (
-                "src/Mod/CAM/App/PathApp.module.pyi",
+                "src/Mod/Measure/App/Measure.module.pyi",
                 "src/Mod/Part/App/Part.module.pyi",
             ):
                 self._write(
@@ -205,7 +205,7 @@ class PythonApiDeprecationsTest(unittest.TestCase):
 
         self.assertEqual(
             {record.symbol for record in result.records},
-            {"Part.old_api", "PathApp.old_api"},
+            {"Measure.old_api", "Part.old_api"},
         )
 
     def test_manifest_is_deterministic(self) -> None:
@@ -254,15 +254,17 @@ class PythonApiDeprecationsTest(unittest.TestCase):
         errors = [item for item in result.diagnostics if item.severity == "error"]
         self.assertEqual(errors, [])
         self.assertTrue(
-            any(record.symbol == "DraftVecUtils.precision" for record in result.records)
+            any(
+                record.symbol == "Sketcher.SketchObject.DeleteUnusedInternalGeometry"
+                for record in result.records
+            )
         )
         self.assertTrue(any(record.symbol == "Part.Face.Wire" for record in result.records))
         expected_runtime_deprecations = {
-            "DraftUtils.readDXF",
             "FreeCADGui._MDIView.message",
+            "FreeCADGui.hide",
             "Part.insert",
             "Part.open",
-            "PathApp.fromShape",
         }
         self.assertTrue(expected_runtime_deprecations.issubset({r.symbol for r in result.records}))
 

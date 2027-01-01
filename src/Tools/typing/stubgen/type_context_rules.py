@@ -111,16 +111,6 @@ TYPE_CONTEXT_RULES = (
         context_name="SheetViewPy",
         public_targets=(PublicTypeTarget("SpreadsheetGui", "_SheetView"),),
     ),
-    TypeContextRule(
-        source="src/Mod/TechDraw/Gui/MDIViewPage.cpp",
-        context_name="MDIViewPagePy",
-        public_targets=(PublicTypeTarget("TechDrawGui", "_MDIViewPage"),),
-    ),
-    TypeContextRule(
-        source="src/Mod/Test/Gui/UnitTestPy.cpp",
-        context_name="TestGui.UnitTest",
-        public_targets=(PublicTypeTarget("QtUnitGui", "_UnitTest"),),
-    ),
 )
 
 

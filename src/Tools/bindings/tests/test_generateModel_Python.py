@@ -192,13 +192,13 @@ class GenerateModelPythonTests(unittest.TestCase):
         self.assertNotIn("Py_hash_t hash(", header)
         self.assertNotIn(".tp_hash", source)
 
-    def test_feature_area_binding_keeps_cpp_work_plane_accessors(self):
+    def test_cpp_property_binding_keeps_property_accessors(self):
         with tempfile.TemporaryDirectory(dir=SRC_DIR) as temp_dir:
-            generate(str(SRC_DIR / "Mod/CAM/App/FeatureArea.pyi"), temp_dir)
-            header = (Path(temp_dir) / "FeatureAreaPy.h").read_text(encoding="utf-8")
+            generate(str(SRC_DIR / "Mod/Assembly/Gui/ViewProviderAssembly.pyi"), temp_dir)
+            header = (Path(temp_dir) / "ViewProviderAssemblyPy.h").read_text(encoding="utf-8")
 
-        self.assertIn("Py::Object getWorkPlane() const;", header)
-        self.assertIn("void setWorkPlane(Py::Object arg);", header)
+        self.assertIn("Py::Object getDraggerPlacement() const;", header)
+        self.assertIn("void setDraggerPlacement(Py::Object arg);", header)
 
     def test_type_checking_attributes_do_not_generate_binding_accessors(self):
         with tempfile.TemporaryDirectory(dir=SRC_DIR) as temp_dir:

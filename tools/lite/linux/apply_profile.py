@@ -48,7 +48,7 @@ TREE_TOOLBAR_NAME = "树折叠"
 
 STALE_PREF_GROUPS = [
     "CAM", "OpenSCAD", "Fem", "Help", "Start", "Arch", "Draft",
-    "Measure", "TechDraw", "Material", "Path",
+    "TechDraw", "Material", "Path",
 ]
 
 
@@ -225,9 +225,6 @@ def apply_config(cfg_path, args):
     set_bool(view, "EnablePreselection", False)
     set_bool(view, "EnableSelection", True)
     set_bool(view, "SelectWholeObjectOnSubElement", True)
-
-    main_window = ensure_group(prefs, "MainWindow")
-    remove_param(main_window, "QuickMeasureEnabled")
 
     # LiteTools preferences
     lite = ensure_group(prefs, "LiteTools")
