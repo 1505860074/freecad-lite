@@ -425,6 +425,8 @@
     </qresource>
     <qresource prefix="/fonts">
         <file alias="URWGothic-Demi.ttf">../Fonts/URWGothic-Demi.ttf</file>
+        <file alias="osifont-lgpl3fe.ttf">../Fonts/osifont-lgpl3fe.ttf</file>
+        <file alias="osifont-italic.ttf">../Fonts/osifont-italic.ttf</file>
     </qresource>
     <qresource prefix="/doc">
         <file alias="CONTRIBUTORS">../../Doc/CONTRIBUTORS</file>
