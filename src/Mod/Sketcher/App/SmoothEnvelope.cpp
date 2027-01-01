@@ -2351,7 +2351,41 @@ VPath extractClosedIntervalPoints(
     return out;
 }
 
-VPath trimConnectorPolyline(const VPath& raw, double trimDistance)
+V2 polylineTangentAt(const VPath& pts, std::size_t idx)
+{
+    if (pts.size() < 2) {
+        return {1.0, 0.0};
+    }
+    if (idx == 0) {
+        return normalized(pts[1] - pts[0]);
+    }
+    if (idx + 1 >= pts.size()) {
+        return normalized(pts.back() - pts[pts.size() - 2]);
+    }
+    V2 t = normalized(pts[idx + 1] - pts[idx - 1]);
+    if (length2(t) < 1e-20) {
+        t = normalized(pts[idx + 1] - pts[idx]);
+    }
+    return t;
+}
+
+V2 cubicBezierPoint(const V2& p0, const V2& p1, const V2& p2, const V2& p3, double u)
+{
+    const double v = 1.0 - u;
+    return p0 * (v * v * v) + p1 * (3.0 * v * v * u) + p2 * (3.0 * v * u * u)
+        + p3 * (u * u * u);
+}
+
+// Build interpolation points for a connector between two guide endpoints.
+// Near each endpoint a cubic Bezier blend matches the guide tangent and the
+// tangent of the offset contour, avoiding inward oscillation of the fitted
+// spline when the endpoint tangent differs strongly from the boundary.
+VPath buildConnectorFitPoints(
+    const VPath& raw,
+    const V2& startTan,
+    const V2& endTan,
+    double trimDistance
+)
 {
     if (raw.size() <= 2) {
         return raw;
@@ -2365,14 +2399,49 @@ VPath trimConnectorPolyline(const VPath& raw, double trimDistance)
     for (std::size_t i = 1; i < raw.size(); ++i) {
         cum[i] = cum[i - 1] + dist(raw[i - 1], raw[i]);
     }
-    VPath out;
-    out.push_back(raw.front());
-    for (std::size_t i = 0; i + 1 < raw.size(); ++i) {
+    std::vector<std::size_t> kept;
+    for (std::size_t i = 1; i + 1 < raw.size(); ++i) {
         if (cum[i] >= trim && total - cum[i] >= trim) {
-            out.push_back(raw[i]);
+            kept.push_back(i);
         }
     }
-    out.push_back(raw.back());
+    if (kept.empty()) {
+        return {raw.front(), raw.back()};
+    }
+
+    const V2 A = raw.front();
+    const V2 B = raw.back();
+    const std::size_t firstKeep = kept.front();
+    const std::size_t lastKeep = kept.back();
+    const int blendSamples = 12;
+
+    VPath out;
+    out.reserve(raw.size() + static_cast<std::size_t>(blendSamples) * 2);
+    out.push_back(A);
+    {
+        const V2 P = raw[firstKeep];
+        const V2 tP = polylineTangentAt(raw, firstKeep);
+        const double D = dist(A, P);
+        const V2 c1 = A + normalized(startTan) * (D / 3.0);
+        const V2 c2 = P - tP * (D / 3.0);
+        for (int s = 1; s < blendSamples; ++s) {
+            out.push_back(cubicBezierPoint(A, c1, c2, P, static_cast<double>(s) / blendSamples));
+        }
+    }
+    for (std::size_t i = firstKeep; i <= lastKeep; ++i) {
+        out.push_back(raw[i]);
+    }
+    {
+        const V2 P = raw[lastKeep];
+        const V2 tP = polylineTangentAt(raw, lastKeep);
+        const double D = dist(P, B);
+        const V2 c1 = P + tP * (D / 3.0);
+        const V2 c2 = B - normalized(endTan) * (D / 3.0);
+        for (int s = 1; s < blendSamples; ++s) {
+            out.push_back(cubicBezierPoint(P, c1, c2, B, static_cast<double>(s) / blendSamples));
+        }
+    }
+    out.push_back(B);
     removeConsecutiveDuplicates(out, 1e-9);
     return out;
 }
@@ -2590,15 +2659,7 @@ bool validateOutputContour(
         for (const auto& hole : holes) {
             const double dd = pointPolylineDistance(pt, hole, true);
             if (dd < required) {
-                double nearestEndpoint = std::numeric_limits<double>::infinity();
-                for (const auto& gp : guideEndpoints) {
-                    nearestEndpoint = std::min(nearestEndpoint, dist(pt, gp));
-                }
-                error = "The generated contour is closer than the offset distance to a hole (idx "
-                    + std::to_string(i) + "/" + std::to_string(preview.size()) + " pt ("
-                    + std::to_string(pt.x) + ", " + std::to_string(pt.y) + ") clearance "
-                    + std::to_string(dd) + " required " + std::to_string(required)
-                    + " endpointDist " + std::to_string(nearestEndpoint) + ")";
+                error = "The generated contour is closer than the offset distance to a hole.";
                 return false;
             }
         }
@@ -3091,16 +3152,12 @@ SmoothEnvelopeResult computeSmoothEnvelope(
             }
             VPath raw =
                 extractClosedIntervalPoints(boundary, metrics, s0, s1, startPt, endPt);
-            const VPath trimmed = trimConnectorPolyline(raw, std::max(p.hf * 1.4, p.sampleTol * 8.0));
-            auto makePts = [&]() {
-                VPath pts = trimmed;
-                if (pts.size() >= 2) {
-                    pts.front() = startPt;
-                    pts.back() = endPt;
-                }
-                return pts;
-            };
-            VPath fitPts = makePts();
+            VPath fitPts = buildConnectorFitPoints(
+                raw,
+                gOut.endTan,
+                gIn.startTan,
+                std::max(p.hf * 1.4, p.sampleTol * 8.0)
+            );
             if (fitPts.size() < 2) {
                 result.error = "A generated connector between guide edges is degenerate.";
                 return result;
