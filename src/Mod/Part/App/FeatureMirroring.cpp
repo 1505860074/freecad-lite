@@ -39,6 +39,7 @@
 #include <TopLoc_Location.hxx>
 
 
+#include <Base/Reader.h>
 #include <Mod/Part/App/PrimitiveFeature.h>
 #include <App/Link.h>
 #include <App/Datums.h>

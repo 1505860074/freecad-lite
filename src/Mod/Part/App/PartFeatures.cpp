@@ -43,6 +43,8 @@
 #include <TopTools_ListOfShape.hxx>
 
 
+#include <Base/Reader.h>
+
 #include <App/Link.h>
 
 #include <App/Document.h>

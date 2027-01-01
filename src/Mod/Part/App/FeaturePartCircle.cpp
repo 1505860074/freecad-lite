@@ -27,6 +27,7 @@
 #include <TopoDS_Edge.hxx>
 
 
+#include <Base/Reader.h>
 #include <Base/Tools.h>
 
 #include "FeaturePartCircle.h"

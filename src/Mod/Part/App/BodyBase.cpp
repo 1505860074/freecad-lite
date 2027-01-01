@@ -25,6 +25,8 @@
 
 #include <App/Document.h>
 
+#include <Base/Reader.h>
+
 #include "BodyBase.h"
 #include "BodyBasePy.h"
 

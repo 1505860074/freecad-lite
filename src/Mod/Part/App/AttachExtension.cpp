@@ -31,6 +31,7 @@
 
 #include <Base/Console.h>
 #include <Base/ProgramVersion.h>
+#include <Base/Reader.h>
 #include <Base/Tools.h>
 
 #include <App/Document.h>
