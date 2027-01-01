@@ -26,6 +26,8 @@
 
 
 #include <type_traits>
+#include <App/Application.h>
+#include <Base/Parameter.h>
 #include <Gui/TaskView/TaskDialog.h>
 #include <Gui/TaskView/TaskView.h>
 #include <Gui/DocumentObserver.h>

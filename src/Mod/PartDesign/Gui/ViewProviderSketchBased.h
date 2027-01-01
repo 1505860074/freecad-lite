@@ -26,6 +26,8 @@
 
 #include "ViewProvider.h"
 
+#include <App/Application.h>
+#include <Base/Parameter.h>
 #include <Gui/ParamHandler.h>
 #include <Gui/Inventor/SoToggleSwitch.h>
 
