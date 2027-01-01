@@ -811,9 +811,7 @@ public: \
         constexpr bool isPathOk = pathAfterSrcMod.starts_with(vNamespace); \
         static_assert( \
           /* some compilers evaluate static_asserts inside ifs before checking it's a valid codepath */ \
-          !isSubClassOfDocObj || !hasSrcModInPath || \
-          /* allow `Path` until it's been properly renamed to CAM */ \
-          vNamespace == "Path" || isPathOk, \
+          !isSubClassOfDocObj || !hasSrcModInPath || isPathOk, \
           "Classes in `src/Mod` needs to be in a directory with the same name as" \
           " the namespace in order to load correctly"); \
       } \

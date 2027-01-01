@@ -2725,11 +2725,7 @@ StartupResult Application::initConfig(const StartupOptions& options, ProcessArgu
     mConfig["PIVY_SOURCE"] = fcPivySource;
     mConfig["EIGEN_VERSION"] = fcEigen3Version;
     mConfig["PYSIDE_VERSION"] = fcPysideVersion;
-#ifdef SMESH_VERSION_STR
-    mConfig["SMESH_VERSION"] = SMESH_VERSION_STR;
-#endif
     mConfig["XERCESC_VERSION"] = fcXercescVersion;
-    mConfig["CLIPPER2_VERSION"] = fcClipper2Version;
 
 
     logStatus();

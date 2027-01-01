@@ -300,7 +300,6 @@ TopoDS_Shape ShapeFinder::stripInfiniteShapes(const TopoDS_Shape& inShape)
 //! check for shape is null or shape has no subshapes(vertex/edge/face/etc)
 //! this handles the case of an empty compound which is not IsNull, but has no
 //! content.
-// Note: the same code exists in TechDraw::ShapeUtils
 bool ShapeFinder::isShapeReallyNull(const TopoDS_Shape& shape)
 {
     // if the shape is null or it has no subshapes, then it is really null

@@ -56,8 +56,6 @@
 #include <Gui/View3DInventor.h>
 #include <Gui/View3DInventorViewer.h>
 
-#include <Mod/Material/Gui/MaterialTreeWidget.h>
-
 #include "TaskFaceAppearances.h"
 #include "ui_TaskFaceAppearances.h"
 #include "SoBrepFaceSet.h"
@@ -264,7 +262,6 @@ FaceAppearances::FaceAppearances(ViewProviderPartExt* vp, QWidget* parent)
 
     d->ui->groupBox->setTitle(QString::fromUtf8(vp->getObject()->Label.getValue()));
     d->ui->buttonCustomAppearance->setDisabled(true);
-    d->ui->widgetMaterial->setEnabled(false);
 
     setSelectionGate();
 
@@ -306,8 +303,6 @@ void FaceAppearances::setupConnections()
             this, &FaceAppearances::onDefaultButtonClicked);
     connect(d->ui->boxSelection, &QPushButton::toggled,
             this, &FaceAppearances::onBoxSelectionToggled);
-    connect(d->ui->widgetMaterial, &MatGui::MaterialTreeWidget::materialSelected,
-            this, &FaceAppearances::onMaterialSelected);
     connect(d->ui->buttonCustomAppearance, &QPushButton::clicked,
             this, &FaceAppearances::onButtonCustomAppearanceClicked);
     // clang-format on
@@ -370,21 +365,6 @@ void FaceAppearances::onDefaultButtonClicked()
 {
     std::fill(d->perface.begin(), d->perface.end(), d->vp->ShapeAppearance[0]);
     d->vp->ShapeAppearance.setValues(d->perface);
-}
-
-void FaceAppearances::onMaterialSelected(const std::shared_ptr<Materials::Material>& material)
-{
-    if (!d->index.isEmpty()) {
-        App::Material appearance = material->getMaterialAppearance();
-        appearance.uuid = material->getUUID().toStdString();
-        for (int it : d->index) {
-            d->perface[it] = appearance;
-        }
-        d->vp->ShapeAppearance.setValues(d->perface);
-        // new color has been applied, unselect so that users can see this
-        onSelectionChanged(Gui::SelectionChanges::ClrSelection);
-        Gui::Selection().clearSelection();
-    }
 }
 
 void FaceAppearances::onSelectionChanged(const Gui::SelectionChanges& msg)
@@ -450,38 +430,6 @@ void FaceAppearances::updatePanel()
 
     d->ui->labelElement->setText(faces);
     d->ui->buttonCustomAppearance->setDisabled(d->index.isEmpty());
-    d->ui->widgetMaterial->setEnabled(!d->index.isEmpty());
-
-    syncMaterialWidget();
-}
-
-/* Synchronizes the material widget with the currently selected faces. */
-void FaceAppearances::syncMaterialWidget()
-{
-    std::string materialUuid;
-    if (!d->index.isEmpty()) {
-        bool allSame = true;
-        for (int it : d->index) {
-            const std::string& uuid = d->perface[it].uuid;
-            if (uuid.empty()) {
-                allSame = false;
-                break;
-            }
-            if (materialUuid.empty()) {
-                materialUuid = uuid;
-            }
-            else if (uuid != materialUuid) {
-                allSame = false;
-                break;
-            }
-        }
-        if (!allSame) {
-            materialUuid.clear();
-        }
-    }
-    // Block signals to prevent triggering onMaterialSelected during widget synchronization
-    QSignalBlocker blocker(d->ui->widgetMaterial);
-    d->ui->widgetMaterial->setMaterial(QString::fromStdString(materialUuid));
 }
 
 int FaceAppearances::getFirstIndex() const

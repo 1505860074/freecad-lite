@@ -5,17 +5,9 @@ if(BUILD_ASSEMBLY)
   add_subdirectory(Assembly)
 endif(BUILD_ASSEMBLY)
 
-if(BUILD_DRAFT)
-  add_subdirectory(Draft)
-endif(BUILD_DRAFT)
-
 if(BUILD_IMPORT)
   add_subdirectory(Import)
 endif(BUILD_IMPORT)
-
-if(BUILD_MATERIAL)
-  add_subdirectory(Material)
-endif(BUILD_MATERIAL)
 
 if(BUILD_MESH)
   add_subdirectory(Mesh)
@@ -48,11 +40,3 @@ endif(BUILD_SPREADSHEET)
 if(BUILD_MEASURE)
     add_subdirectory(Measure)
 endif(BUILD_MEASURE)
-
-if(BUILD_TECHDRAW)
-    add_subdirectory(TechDraw)
-endif(BUILD_TECHDRAW)
-
-if(BUILD_TUX)
-    add_subdirectory(Tux)
-endif(BUILD_TUX)

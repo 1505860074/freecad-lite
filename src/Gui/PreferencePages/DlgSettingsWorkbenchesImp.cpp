@@ -365,7 +365,8 @@ void DlgSettingsWorkbenchesImp::loadSettings()
     loadWorkbenchSelector();
 
     // There are two different "autoload" settings: the first, in FreeCAD since 2004,
-    // controls the module the user sees first when starting FreeCAD, and defaults to the Start workbench
+    // controls the module the user sees first when starting FreeCAD, and defaults to the
+    // configured startup workbench
     std::string start = App::Application::Config()["StartWorkbench"];
     _startupModule = App::GetApplication()
                          .GetParameterGroupByPath("User parameter:BaseApp/Preferences/General")
@@ -514,10 +515,9 @@ QStringList DlgSettingsWorkbenchesImp::getDisabledWorkbenches()
     hGrp = App::GetApplication().GetParameterGroupByPath(
         "User parameter:BaseApp/Preferences/Workbenches"
     );
-    disabled_wbs = QString::fromStdString(hGrp->GetASCII(
-        "Disabled",
-        "NoneWorkbench,TestWorkbench,InspectionWorkbench,RobotWorkbench,OpenSCADWorkbench"
-    ));
+    disabled_wbs = QString::fromStdString(
+        hGrp->GetASCII("Disabled", "NoneWorkbench")
+    );
 
     unfiltered_disabled_wbs_list = disabled_wbs.split(QLatin1String(","), Qt::SkipEmptyParts);
 

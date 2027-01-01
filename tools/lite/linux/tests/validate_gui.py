@@ -42,8 +42,8 @@ try:
     walk_menu(mw.menuBar())
     banned = ['FEM', 'CAM', 'BIM', 'Robot', 'Reverse', 'Inspection', 'Points', 'Plot',
               'Web', 'Help', 'Start', 'Tux', 'Test', 'OpenSCAD', 'Surface', 'TechDraw',
-              'Draft', 'Measure', 'Material', 'JtReader', 'Addon']
-    bad_menus = [t for t in texts if any(b.lower() in t.lower() for b in ['FEM_', 'CAM_', '/Fem', '/Cam', '/BIM', '/Robot', '/Inspection', '/Points', '/Plot', '/Web', '/Help', '/Start', '/Tux', '/Test', '/OpenSCAD', '/Surface', '/TechDraw', '/Draft', '/Measure', '/Material'])]
+              'Draft', 'Material', 'JtReader', 'Addon']
+    bad_menus = [t for t in texts if any(b.lower() in t.lower() for b in ['FEM_', 'CAM_', '/Fem', '/Cam', '/BIM', '/Robot', '/Inspection', '/Points', '/Plot', '/Web', '/Help', '/Start', '/Tux', '/Test', '/OpenSCAD', '/Surface', '/TechDraw', '/Draft', '/Material'])]
     L('MENU_ENTRIES_COUNT:', len(texts))
     L('BAD_MENU_HITS:', bad_menus[:20])
 
@@ -67,7 +67,7 @@ try:
         banned_cmds = [c for c in cmds if any(c.startswith(p) for p in [
             'FEM_', 'CAM_', 'BIM_', 'Robot_', 'Inspection_', 'Points_', 'Plot_', 'Web_',
             'Start_', 'Tux_', 'Test_', 'OpenSCAD_', 'Surface_', 'TechDraw_', 'Draft_',
-            'Measure_', 'Material_', 'JtReader_'])]
+            'Material_', 'JtReader_'])]
         L('BANNED_COMMANDS:', banned_cmds[:30])
         if banned_cmds:
             ok = False
@@ -121,7 +121,7 @@ try:
             ok = False
         bad_pref = [p for p in pages + wb_pages if any(b.lower() in p.lower() for b in [
             'FEM', 'CAM', 'BIM', 'Robot', 'Inspection', 'Points', 'Plot', 'Web', 'Help',
-            'Start', 'Tux', 'Test', 'OpenSCAD', 'Surface', 'TechDraw', 'Draft', 'Measure', 'Material'])]
+            'Start', 'Tux', 'Test', 'OpenSCAD', 'Surface', 'TechDraw', 'Draft', 'Material'])]
         L('BAD_PREF_PAGES:', bad_pref)
         if bad_pref or not pages or not wb_pages:
             ok = False

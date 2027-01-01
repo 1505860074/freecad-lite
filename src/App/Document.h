@@ -182,7 +182,7 @@ public:
     PropertyString LicenseURL;
     /// Meta descriptions.
     PropertyMap Meta;
-    /// Material descriptions, used and defined in the Material module.
+    /// Material descriptions stored with the document.
     PropertyMap Material;
     /// Read-only name of the temp dir created when the document is opened.
     PropertyString TransientDir;

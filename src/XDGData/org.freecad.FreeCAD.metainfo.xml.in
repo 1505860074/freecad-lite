@@ -23,11 +23,10 @@
       who want to automate tasks or develop custom features.
     </p>
     <p>
-      FreeCAD offers several specialized workbenches, including tools for Finite Element Analysis
-      (FEA), Building Information Modeling (BIM), CAM / CNC and robot movement simulation. You can expand its
-      capabilities with add-ons, plugins, and macros created by the FreeCAD community, which can be
-      installed directly from the application. This flexibility makes it a practical choice for both
-      professionals and hobbyists.
+      FreeCAD offers specialized workbenches for parametric part design, constrained sketching,
+      assemblies, mesh processing, spreadsheets, and measurement. You can expand its capabilities
+      with add-ons, plugins, and macros created by the FreeCAD community. This flexibility makes it
+      a practical choice for both professionals and hobbyists.
     </p>
   </description>
   <screenshots>
@@ -39,32 +38,17 @@
       <caption>Assembly</caption>
       <image>https://raw.githubusercontent.com/FreeCAD/FreeCAD/main/.github/images/assembly.jpg</image>
     </screenshot>
-    <screenshot>
-      <caption>BIM</caption>
-      <image>https://raw.githubusercontent.com/FreeCAD/FreeCAD/main/.github/images/bim.jpg</image>
-    </screenshot>
-    <screenshot>
-      <caption>FEM</caption>
-      <image>https://raw.githubusercontent.com/FreeCAD/FreeCAD/main/.github/images/fem.jpg</image>
-    </screenshot>
   </screenshots>
   <keywords>
     <keyword>engineering</keyword>
     <keyword translate="no">cad</keyword>
-    <keyword translate="no">bim</keyword>
-    <keyword translate="no">fea</keyword>
-	<keyword translate="no">fem</keyword>
-    <keyword translate="no">cam</keyword>
-	<keyword translate="no">cnc</keyword>
     <keyword translate="no">design</keyword>
     <keyword translate="no">3d</keyword>
     <keyword translate="no">3d-printing</keyword>
-    <keyword translate="no">engineering</keyword>
     <keyword translate="no">opencascade</keyword>
-	<keyword translate="no">parametric-modeler</keyword>
-    <keyword>architecture</keyword>
-	<keyword>assembly</keyword>
-	<keyword>part</keyword>
+    <keyword translate="no">parametric-modeler</keyword>
+    <keyword>assembly</keyword>
+    <keyword>part</keyword>
     <keyword translate="no">coin</keyword>
   </keywords>
   <url type="homepage">https://www.freecad.org/</url>

@@ -522,45 +522,20 @@ private:
 
 protected:
     // NOLINTBEGIN(cppcoreguidelines-non-private-member-variables-in-classes)
-    // Place entities in drawing layers as coded in the DXF file.
-    // Otherwise place objects as top-level drawing objects (but still honour BYLAYER attributes).
-    // (dxfUseDraftVisGroups)
+    // Preserve DXF layer names and attributes (OriginalLayer property and grouping for fused
+    // shapes). Otherwise objects are placed at the drawing root but still honour BYLAYER
+    // attributes. (dxfUseLayers)
     bool m_preserveLayers = true;
 
     // Colour entities as coded in the DXF file.
     // Otherwise leave everything as the default FreeCAD colours.
     // (dxfGetOriginalColors)
     bool m_preserveColors = true;
-    // Control object simplification (preserve types and individual identities)
-    using eEntityMergeType_t = enum
-    {
-        // Merge shapes (lines, arcs, circles, etc) into a single compound object when attributes
-        // match
-        MergeShapes,
-        // Make individual dearing shapes for each DXF entity
-        SingleShapes,
-        // Make appropriately-types Draft objects for each DXF entity, giving superior property
-        // access.
-        DraftObjects
-    };
-    // This is a combination of ui options:
-    //    "Group layers into blocks" (groupLayers) checkbox which means MergeShapes,
-    //    "Simple part shapes" (dxfCreatePart) radio button which means SingleShapes
-    //    "Draft objects" (dxfCreateDraft) radio button which means DraftObjects
-    //    We do not support (dxfCreateSketch).
-    //    (joingeometry) is described as being slow so I think the implication is that it only joins
-    // linear entities that meet end-to-end to form them into wire objects. As such it is
-    // intermediate between MergeShapes and SingleShapes and is not implemented.
-    // TODO: The options structure allows conflicting settings for these options because
-    // (groupLayers) and (joingeometry) are separate options, not part of the radio button set. The
-    // others are excluded from having several set by the UI structure but code can set multiple
-    // conflicting values.
-    eEntityMergeType_t m_mergeOption = DraftObjects;
 
     // This group of options controls the import of certain types of entities or entities having
     // certain properties
 
-    // Import text and dimensions (dxftext)
+    // Import dimensions (dxftext)
     bool m_importAnnotations = true;
     // Import Point tntities
     bool m_importPoints = true;

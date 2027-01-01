@@ -17,7 +17,7 @@
 
 - `doctor.py`：共享体检工具。Linux 侧已实现编译环境、CMake 配置、Ninja 日志版本、安装前产物完整性检查；Windows 侧尚未接入（见 `windows/README.md` 未做说明）。
 - `build_cache.py`：共享构建元数据快照工具，备份/恢复 `CMakeCache.txt`、`build.ninja`、`.ninja_log` 和 CMake 编译器检测文件；配置失败时可恢复最近快照。
-- `test_runner.py`：共享测试入口，通过 `FreeCADCmd` 运行 unittest，绕过 Lite 缺少 `TestApp` 的 `tools/lite/... -t` 入口。
+- `test_runner.py`：共享测试入口，通过 `FreeCADCmd` 运行 unittest，不依赖已移除的 Test 模块命令行入口。
 - `Mod/LiteTools/`、`Macro/`、`templates/`：Linux 与 Windows 共用的 LiteTools 模块、宏和模板资源。
 - `make_templates.py`：重新生成 Lite 模板（使用 `FreeCADCmd tools/lite/make_templates.py`）。
 - `linux/`：Ubuntu/Linux 专属入口、安装后处理、profile、冒烟测试和测试脚本。

@@ -30,7 +30,6 @@ set(PartDesign_OtherScripts
     Scripts/DistanceBolt.py
     Scripts/Epitrochoid.py
     Scripts/FilletArc.py
-    Scripts/Gear.py
     Scripts/Parallelepiped.py
     Scripts/RadialCopy.py
     Scripts/Spring.py
@@ -92,17 +91,6 @@ set(PartDesign_SprocketScripts
     fcsprocket/fcsprocket.py
     fcsprocket/fcsprocketdialog.py
     fcsprocket/sprocket.py
-)
-
-set(PartDesign_WizardShaft
-    WizardShaft/__init__.py
-    WizardShaft/WizardShaft.svg
-    WizardShaft/WizardShaft.py
-    WizardShaft/WizardShaftTable.py
-    WizardShaft/Shaft.py
-    WizardShaft/ShaftFeature.py
-    WizardShaft/ShaftDiagram.py
-    WizardShaft/SegmentFunction.py
 )
 
 add_custom_target(PartDesignScripts ALL SOURCES
@@ -197,27 +185,3 @@ INSTALL(
     DESTINATION
         ${CMAKE_INSTALL_DATADIR}/Mod/PartDesign/Resources/Hole
 )
-
-if(BUILD_FEM)
-    SET(WizardShaft_SRCS
-        ${PartDesign_WizardShaft}
-    )
-    SOURCE_GROUP("wizardshaft" FILES ${WizardShaft_SRCS})
-
-    SET(all_wizardshaft_files ${WizardShaft_SRCS})
-
-    ADD_CUSTOM_TARGET(WizardShaft ALL
-        SOURCES ${all_wizardshaft_files}
-    )
-
-    SET(all_files ${all_wizardshaft_files})
-
-    fc_copy_sources(WizardShaft "${CMAKE_BINARY_DIR}/Mod/PartDesign" ${all_files})
-
-    INSTALL(
-        FILES
-            ${WizardShaft_SRCS}
-        DESTINATION
-            Mod/PartDesign/WizardShaft
-    )
-endif(BUILD_FEM)

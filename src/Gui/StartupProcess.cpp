@@ -29,6 +29,7 @@
 #endif
 
 #include <QApplication>
+#include <QFontDatabase>
 #include <QImageReader>
 #include <QLabel>
 #include <QOpenGLContext>
@@ -62,6 +63,20 @@
 
 using namespace Gui;
 
+namespace
+{
+void loadBundledFonts()
+{
+    const char* fonts[] = {"osifont-lgpl3fe.ttf", "osifont-italic.ttf"};
+    for (const char* font : fonts) {
+        const QString fontFile = QStringLiteral(":/fonts/") + QLatin1String(font);
+        const int rc = QFontDatabase::addApplicationFont(fontFile);
+        if (rc < 0) {
+            Base::Console().warning("Failed to load font file: {} from: {}\n", rc, qPrintable(fontFile));
+        }
+    }
+}
+}  // namespace
 
 StartupProcess::StartupProcess() = default;
 
@@ -117,6 +132,7 @@ void StartupProcess::execute()
     setImagePaths();
     registerEventType();
     setThemePaths();
+    loadBundledFonts();
     setupFileDialog();
 }
 

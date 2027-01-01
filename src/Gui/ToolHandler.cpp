@@ -117,7 +117,7 @@ void ToolHandler::setSvgCursor(
     const std::map<unsigned long, unsigned long>& colorMapping
 )
 {
-    // The TechDraw_Pointer_*.svg icons have a default size of 64x64. When directly creating
+    // Some cursor icons have a default size of 64x64. When directly creating
     // them with a size of 32x32 they look very bad.
     // As a workaround the icons are created with 64x64 and afterwards the pixmap is scaled to
     // 32x32. This workaround is only needed if pRatio is equal to 1.0

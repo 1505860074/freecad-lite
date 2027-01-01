@@ -13,8 +13,6 @@ if [[ ${OS} == Windows_NT ]]; then
     EXT=.exe
     CMAKE_PLATFORM_FLAGS+=(-D CMAKE_C_COMPILER="$CC")
     CMAKE_PLATFORM_FLAGS+=(-D CMAKE_CXX_COMPILER="$CXX")
-    CMAKE_PLATFORM_FLAGS+=(-D SMESH_INCLUDE_DIR="${PREFIX}/include/smesh")
-    CMAKE_PLATFORM_FLAGS+=(-D SMESH_LIBRARY="${PREFIX}/lib/SMESH.lib")
 fi
 
 if [[ ${HOST} =~ .*linux.*  ]]; then

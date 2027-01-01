@@ -1,20 +1,10 @@
 add_subdirectory(FastSignals)
 
-# Build SalomeMesh for all Platforms since heavily patched
-if (BUILD_SMESH)
-    add_subdirectory(salomesmesh)
-endif()
-
 if(BUILD_MESH)
     add_subdirectory(WildMagic4)
 endif()
 
 add_subdirectory(lazy_loader)
-
-
-if(BUILD_MATERIAL_EXTERNAL)
-    add_subdirectory(lru-cache)
-endif()
 
 if (BUILD_ASSEMBLY AND NOT FREECAD_USE_EXTERNAL_ONDSELSOLVER)
     if( NOT EXISTS "${CMAKE_SOURCE_DIR}/src/3rdParty/OndselSolver/CMakeLists.txt" )

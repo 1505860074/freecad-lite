@@ -20,7 +20,7 @@ if(FREECAD_RELEASE_SEH)
     add_definitions(-DHAVE_SEH)
 endif(FREECAD_RELEASE_SEH)
 
-# This causes some problems with the resource files to be found, especially with the StartPage
+# This causes some problems with the resource files to be found
 IF(RESOURCEDIR)
     add_definitions(-DRESOURCEDIR="${RESOURCEDIR}")
 ENDIF(RESOURCEDIR)

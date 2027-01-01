@@ -26,7 +26,7 @@
 
 #include <App/FeaturePython.h>
 #include <App/GeoFeature.h>
-#include <Mod/Material/App/PropertyMaterial.h>
+#include <App/PropertyStandard.h>
 #include <Mod/Part/PartGlobal.h>
 #include <Base/Bitmask.h>
 
@@ -74,7 +74,7 @@ public:
     ~Feature() override;
 
     PropertyPartShape Shape;
-    Materials::PropertyMaterial ShapeMaterial;
+    App::PropertyMaterial ShapeMaterial;
 
     /** @name methods override feature */
     //@{

@@ -10,32 +10,14 @@ files: |
         src/Main|
         src/Tools|
         src/Mod/Assembly|
-        src/Mod/BIM|
-        src/Mod/CAM|
-        src/Mod/Cloud|
-        src/Mod/Draft|
-        src/Mod/Fem|
-        src/Mod/Help|
         src/Mod/Import|
-        src/Mod/Inspection|
-        src/Mod/JtReader|
         src/Mod/Measure|
-        src/Mod/MeshPart|
         src/Mod/Mesh|
         src/Mod/PartDesign|
         src/Mod/Part|
-        src/Mod/Plot|
-        src/Mod/Points|
-        src/Mod/ReverseEngineering|
-        src/Mod/Robot|
         src/Mod/Show|
         src/Mod/Sketcher|
         src/Mod/Spreadsheet|
-        src/Mod/Start|
-        src/Mod/Surface|
-        src/Mod/Test|
-        src/Mod/Tux|
-        src/Mod/Web|
         tests/src
     )
 exclude: |
@@ -51,11 +33,8 @@ exclude: |
         src/Gui/3Dconnexion/navlib|
         src/Gui/QSint|
         src/Gui/Quarter|
-        src/Mod/Fem/femexamples|
         src/Mod/Mesh/App/TestData|
         src/Mod/Mesh/App/WildMagic4|
-        src/Mod/Robot/App/kdl_cp|
-        src/Mod/Robot/Lib|
         .*\.ts$|
         .*\.brep$
     )

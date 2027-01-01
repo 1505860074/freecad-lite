@@ -22,7 +22,6 @@ set(Part_LIBS
     ${OCC_LIBRARIES}
     ${OCC_DEBUG_LIBRARIES}
     FreeCADApp
-    Materials
 )
 
 target_link_directories(Part PUBLIC ${OCC_LIBRARY_DIR})

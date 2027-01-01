@@ -2852,10 +2852,9 @@ MDIView* Document::getActiveView() const
     // the active view is not part of this document, just use the last view
     const auto& windows = Gui::getMainWindow()->windows();
     for (auto rit = mdis.rbegin(); rit != mdis.rend(); ++rit) {
-        // Some view is removed from window list for some reason, e.g. TechDraw
-        // hidden page has view but not in the list. By right, the view will
-        // self delete, but not the case for TechDraw, especially during
-        // document restore.
+        // Some views are removed from the window list while still existing, for
+        // example hidden non-3D page views during document restore. By right, the
+        // view would self delete, but that is not guaranteed for all view types.
         if (windows.contains(*rit) || (*rit)->isDerivedFrom<View3DInventor>()) {
             return *rit;
         }

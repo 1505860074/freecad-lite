@@ -38,7 +38,7 @@ using namespace Gui;
 /* TRANSLATOR Gui::TaskBoxPosition */
 
 TaskBoxPosition::TaskBoxPosition(QWidget* parent)
-    : TaskBox(Gui::BitmapFactory().pixmap("Robot_CreateRobot"), tr("Position"), true, parent)
+    : TaskBox(Gui::BitmapFactory().pixmap("Std_Placement"), tr("Position"), true, parent)
 {
     // we need a separate container widget to add all controls to
     proxy = new QWidget(this);
@@ -63,7 +63,7 @@ TaskBoxPosition::~TaskBoxPosition()
 /* TRANSLATOR Gui::TaskBoxAngle */
 
 TaskBoxAngle::TaskBoxAngle(QWidget* parent)
-    : TaskBox(Gui::BitmapFactory().pixmap("Robot_CreateRobot"), tr("Angle"), true, parent)
+    : TaskBox(Gui::BitmapFactory().pixmap("Std_Placement"), tr("Angle"), true, parent)
 {
     // we need a separate container widget to add all controls to
     proxy = new QWidget(this);

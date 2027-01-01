@@ -885,7 +885,7 @@ def _get_module_from_path(path: str) -> str:
     Returns the name of the FreeCAD module from the path.
     Examples:
         .../src/Base/Persistence.py    -> "Base"
-        .../src/Mod/CAM/Path/__init__.py -> "CAM"
+        .../src/Mod/Measure/App/MeasureBase.py -> "Measure"
     """
     # 1. Split the path by the OS separator.
     import os
@@ -907,7 +907,7 @@ def _get_module_from_path(path: str) -> str:
     next_part = parts[idx_src + 1]
 
     # 4. If the next component is "Mod", then the module name is the
-    #    component AFTER "Mod" (e.g. "CAM" in "Mod/CAM").
+    #    component AFTER "Mod" (e.g. "Measure" in "Mod/Measure").
     if next_part == "Mod":
         if idx_src + 2 < len(parts):
             return parts[idx_src + 2]

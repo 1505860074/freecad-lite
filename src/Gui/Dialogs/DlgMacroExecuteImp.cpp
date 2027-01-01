@@ -128,9 +128,6 @@ DlgMacroExecuteImp::DlgMacroExecuteImp(QWidget* parent, Qt::WindowFlags fl)
     }
     fillUpList();
     ui->LineEditFind->setFocus();
-    ui->addonsButton->setEnabled(
-        Application::Instance->commandManager().getCommandByName("Std_AddonMgr") != nullptr
-    );
 }
 
 /**
@@ -155,8 +152,6 @@ void DlgMacroExecuteImp::setupConnections()
             this, &DlgMacroExecuteImp::onDuplicateButtonClicked);
     connect(ui->toolbarButton, &QPushButton::clicked,
             this, &DlgMacroExecuteImp::onToolbarButtonClicked);
-    connect(ui->addonsButton, &QPushButton::clicked,
-            this, &DlgMacroExecuteImp::onAddonsButtonClicked);
     connect(ui->folderButton, &QPushButton::clicked,
             this, &DlgMacroExecuteImp::onFolderButtonClicked);
     connect(ui->userMacroListBox, &QTreeWidget::currentItemChanged,
@@ -1109,17 +1104,6 @@ void DlgMacroExecuteImp::onDuplicateButtonClicked()
 
         this->fillUpList();  // repopulate list to show new file
     }
-}
-
-/**
- * convenience link button to open tools -> addon manager
- * from within macro dialog
- */
-void DlgMacroExecuteImp::onAddonsButtonClicked()
-{
-    CommandManager& rMgr = Application::Instance->commandManager();
-    rMgr.runCommandByName("Std_AddonMgr");
-    this->fillUpList();
 }
 
 /**

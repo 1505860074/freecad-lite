@@ -86,10 +86,6 @@
         "hidden": true,
         "generator": "Ninja",
         "cacheVariables": {
-          "BUILD_FEM_NETGEN": {
-            "type": "BOOL",
-            "value": "ON"
-          },
           "BUILD_WITH_CONDA": {
             "type": "BOOL",
             "value": "ON"
@@ -102,10 +98,6 @@
             "type": "BOOL",
             "value": "OFF"
           },
-          "FREECAD_USE_EXTERNAL_SMESH": {
-            "type": "BOOL",
-            "value": "ON"
-          },
           "FREECAD_USE_EXTERNAL_JSON": {
             "type": "BOOL",
             "value": "ON"
@@ -113,14 +105,6 @@
           "FREECAD_USE_PCH": {
             "type": "BOOL",
             "value": "OFF"
-          },
-          "FREECAD_USE_PCL": {
-            "type": "BOOL",
-            "value": "ON"
-          },
-          "FREECAD_USE_PYBIND11": {
-            "type": "BOOL",
-            "value": "ON"
           },
           "OCCT_CMAKE_FALLBACK": {
             "type": "BOOL",
@@ -446,10 +430,6 @@
                 "FREECAD_USE_EXTERNAL_PIVY": {
                     "type": "BOOL",
                     "value": "TRUE"
-                },
-                "FREECAD_USE_PCL": {
-                    "type": "BOOL",
-                    "value": "OFF"
                 },
                 "OpenGL_GL_PREFERENCE": {
                     "type": "STRING",

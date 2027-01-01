@@ -22,7 +22,6 @@
  ***************************************************************************/
 
 
-#include <Base/Console.h>
 #include <Gui/Application.h>
 #include <Gui/BitmapFactory.h>
 #include <Gui/Document.h>
@@ -47,8 +46,6 @@ TaskAppearance::TaskAppearance(QWidget* parent)
     ui->setupUi(proxy);
     setupConnections();
 
-    ui->textLabel1_3->hide();
-    ui->changePlot->hide();
     QMetaObject::connectSlotsByName(this);
 
     this->groupLayout()->addWidget(proxy);
@@ -73,8 +70,6 @@ void TaskAppearance::setupConnections()
     // clang-format off
     connect(ui->changeMode, &QComboBox::textActivated,
             this, &TaskAppearance::onChangeModeActivated);
-    connect(ui->changePlot, &QComboBox::textActivated,
-            this, &TaskAppearance::onChangePlotActivated);
     connect(ui->spinTransparency, qOverload<int>(&QSpinBox::valueChanged),
             this, &TaskAppearance::onTransparencyValueChanged);
     connect(ui->spinPointSize, qOverload<int>(&QSpinBox::valueChanged),
@@ -163,11 +158,6 @@ void TaskAppearance::onChangeModeActivated(const QString& s)
             Display->setValue((const char*)s.toUtf8());
         }
     }
-}
-
-void TaskAppearance::onChangePlotActivated(const QString& s)
-{
-    Base::Console().log("Plot = {}\n", s.toStdString());
 }
 
 /**

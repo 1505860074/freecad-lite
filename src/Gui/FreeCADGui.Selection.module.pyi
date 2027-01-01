@@ -218,7 +218,7 @@ def addSelectionGate(
     """Install one selection gate or filter object.
 
     String filters use the selection filter syntax, for example
-    ``"SELECT Part::Feature SUBELEMENT Edge"`` or ``"SELECT Robot::RobotObject"``.
+    ``"SELECT Part::Feature SUBELEMENT Edge"`` or ``"SELECT Sketcher::SketchObject"``.
     A ``Filter`` instance or an object implementing ``allow(doc, obj, sub)`` can
     also be passed for custom selection policy.
     """

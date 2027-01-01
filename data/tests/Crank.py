@@ -2,19 +2,20 @@
 #rpdb2.start_embedded_debugger("test")
 import FreeCAD
 import Part
-import Draft
 from FreeCAD import Base
 
-circ1= Part.makeCircle(
-    5,
-    FreeCAD.Vector(10,18,10), FreeCAD.Vector(1,0,0))
+circ1 = Part.makeCircle(5, FreeCAD.Vector(10, 18, 10), FreeCAD.Vector(1, 0, 0))
 
 circ2 = Part.makeCircle(5)
 
+
 def DrawMyPart(points, extrude):
-    obj1 = Draft.makeWire(points,closed=True,face=True,support=None)
-    face1 = Part.Face(obj1.Shape)
-    body1= face1.extrude(extrude)
+    closed_points = list(points)
+    if closed_points[0] != closed_points[-1]:
+        closed_points.append(closed_points[0])
+    wire = Part.makePolygon(closed_points)
+    face1 = Part.Face(wire)
+    body1 = face1.extrude(extrude)
     Part.show(body1)
 
 # part1
@@ -94,11 +95,3 @@ DrawMyPart([
     FreeCAD.Vector(68,0,25),
     FreeCAD.Vector(68,200,25),
     ], Base.Vector(0,0,4))
-
-
-circ1= Draft.makeCircle(
-    5,
-    Base.Placement(10,18,10),
-    FreeCAD.Vector(1,0,0))
-
-circ2 = Draft.makeCircle(5)

@@ -25,9 +25,7 @@ import FreeCAD.Qt as Qt
 import FreeCAD.Units as Units
 import FreeCADGui
 import FreeCADGui.Selection as GuiSelection
-import Materials
 import PartDesignGui
-import PathApp
 from PySide import (
     __version__ as pyside_version,
     __version_info__ as pyside_version_info,
@@ -40,10 +38,8 @@ from PySide import (
     QtWebEngineWidgets,
     QtWidgets,
 )
-import QtUnitGui
 import SpreadsheetGui
 import Sketcher
-import TechDrawGui
 from FreeCAD import DocumentObject, ParameterGrp
 from FreeCAD.Base import (
     Axis,
@@ -122,7 +118,7 @@ def exercise(
     assert_type(part_feature, Part.Feature)
     python_feature = typed_document.addObject("Part::FeaturePython", "PythonShape")
     assert_type(python_feature, Part.Feature)
-    part_2d_object = typed_document.addObject("Part::Part2DObjectPython", "DraftObject")
+    part_2d_object = typed_document.addObject("Part::Part2DObjectPython", "Part2DObject")
     assert_type(part_2d_object, Part.Part2DObject)
     sketch_object = typed_document.addObject("Sketcher::SketchObject", "Sketch")
     assert_type(sketch_object, Sketcher.SketchObject)
@@ -208,8 +204,6 @@ def exercise(
     resource = cast(FreeCADGui._PyResource, object())
     parameter_observer = ParameterObserver()
     parameter_manager_observer = ParameterManagerObserver()
-    material = cast(Materials.Material, object())
-    path_command = cast(PathApp.Command, object())
     part_design_view_provider = cast(PartDesignGui.ViewProvider, object())
     assert_type(part_design_view_provider.Object, FreeCAD.DocumentObject)
     assert_type(Sketcher.Constraint("Distance", 0, 1.0), Sketcher.Constraint)
@@ -239,9 +233,7 @@ def exercise(
     selection_ex = GuiSelection.getSelectionEx()
     selection_object = GuiSelection.getSelectionObject("Document", "Object", "Edge1")
     stacked_selection = GuiSelection.getSelectionFromStack()
-    unit_test = cast(QtUnitGui._UnitTest, object())
     sheet_view = cast(SpreadsheetGui._SheetView, object())
-    page_view = cast(TechDrawGui._MDIViewPage, object())
     control.activeDialog()
     main_window.getWindows()
     view.getCamera()
@@ -353,8 +345,6 @@ def exercise(
     FreeCADGui.subgraphFromObject(obj)
     FreeCADGui.exportSubgraph(object(), object())
     FreeCAD.Console.PrintLog("message")
-    material.Name
-    path_command.toGCode()
     part_design_view_provider.setBodyMode(True)
     Console.PrintMessage("message")
     Console.PrintMessage("notifier", "message")
@@ -481,8 +471,6 @@ def exercise(
     assert_type(resource_from_dialog, FreeCADGui._PyResource)
     assert_type(single_viewer, FreeCADGui._View3DInventor)
     assert_type(split_viewer, FreeCADGui._View3DInventor | FreeCADGui._AbstractSplitView)
-    assert_type(material.Name, str)
-    assert_type(path_command.toGCode(), str)
     assert_type(active_workbench, FreeCADGui.Workbench)
     assert_type(workbench_by_name, FreeCADGui.Workbench)
     assert_type(workbenches, dict[str, FreeCADGui.Workbench])
@@ -571,24 +559,7 @@ def exercise(
     assert_type(viewer.getPickRadius(), float)
     assert_type(viewer.isRedirectedToSceneGraph(), bool)
     assert_type(viewer.isEnabledNaviCube(), bool)
-    unit_test.getUnitTest()
-    unit_test.clearErrorList()
-    unit_test.insertError("failure", "details")
-    unit_test.setUnitTest("TestApp.All")
-    unit_test.setStatusText("Idle")
-    unit_test.setProgressFraction(0.5)
-    unit_test.setProgressFraction(1.0, "red")
-    unit_test.errorDialog("title", "message")
-    unit_test.setRunCount(1)
-    unit_test.setFailCount(0)
-    unit_test.setErrorCount(0)
-    unit_test.setRemainCount(0)
-    unit_test.updateGUI()
-    unit_test.addUnitTest("TestApp.All")
-    unit_test.clearUnitTests()
-    assert_type(unit_test.getUnitTest(), str)
     sheet_view.selectedCells()
-    page_view.getPage()
     shape_from_file = Part.read("example.step")
     solid = Part.makeBox(1.0, 2.0, 3.0)
     face = Part.makeFace([edge, wire])
@@ -630,9 +601,7 @@ def exercise(
     reveal_type(resource)
     reveal_type(selection_filter)
     reveal_type(selection_object)
-    reveal_type(unit_test)
     reveal_type(sheet_view)
-    reveal_type(page_view)
     reveal_type(shape_from_file)
     reveal_type(solid)
     reveal_type(face)

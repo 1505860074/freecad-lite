@@ -1080,7 +1080,6 @@ EXCLUDE_SYMBOLS        = __init__ \
                          boost \
                          Wm4 \
                          WildMagic4 \
-                         KDL \
                          ap203* \
                          Py \
                          SIM 
@@ -2490,54 +2489,28 @@ INCLUDE_FILE_PATTERNS  = *.h
 
 PREDEFINED             = HAVE_SWIG \
                          AppAssemblyExport= \
-                         AppCamExport= \
-                         AppCamGuiExport= \
-                         AppCompleteExport= \
-                         AppDrawingExport= \
                          AppExport= \
-                         AppFemExport= \
-                         AppJtReaderExport= \
-                         AppMeshPartExport= \
                          AppPartDesignExport= \
                          AppPartExport= \
                          AppPartGuiExport= \
-                         AppRobotExport= \
                          AppSketcherExport= \
-                         AppStartExport= \
-                         AppTestGuiExport= \
                          AssemblyGuiExport= \
                          BaseExport= \
-                         CompleteGuiExport= \
-                         DrawingGuiExport= \
-                         FemGuiExport= \
                          GuiExport= \
-                         ImageAppExport= \
-                         ImageGuiExport= \
                          MainExport= \
                          MeshExport= \
                          MeshGuiExport= \
-                         MeshPartGuiExport= \
                          ModuleExport= \
                          PartDesignGuiExport= \
                          PartExport= \
-                         PointsAppExport= \
-                         PointsExport= \
-                         PointsGuiExport= \
-                         ReenExport= \
-                         ReenGuiExport= \
-                         RobotGuiExport= \
-                         SandboxAppExport= \
                          SketcherExport= \
                          SketcherGuiExport= \
-                         StartGuiExport= \
-                         WebGuiExport= \
                          WM4_MEMORY_MANAGER \
                          WM4_FOUNDATION_ITEM= \
                          IMETHOD=inline \
                          COIN_DLL_API= \
                          COIN_INTERNAL \
                          PYCXX_EXPORT= \
-                         KDL_INLINE \
                          YY_NO_UNISTD_H \
                          DOXYGEN_SHOULD_SKIP_THIS \
 			 DEBUG_MACRO=1

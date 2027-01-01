@@ -418,9 +418,8 @@ public:
      * it makes no sense to be able to toggle the visibility.  Examples are
      * VarSet and Spreadsheet.
      *
-     * Note that "rendered" should be seen broadly here.  Objects such as
-     * TechDraw pages, templates, views, and dimensions are not rendered by
-     * Coin but are "rendered" on the TechDraw page and hence this function can
+     * Note that "rendered" should be seen broadly here. Objects that draw their
+     * output through a custom view or document page rather than Coin can still
      * return true for those items.
      */
     bool canToggleVisibility() const

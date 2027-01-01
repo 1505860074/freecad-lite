@@ -125,11 +125,6 @@ QDialog {
 }
  */
 
-/*navgation src/Mod/Tux/NavigationIndicatorGui.py */
-Gui--NavigationIndicatorGui--BlenderNavigationStyle {
-  qproperty-icon: url(:/icons/icons/NavigationBlender_light.svg);
-}
-
 Gui--MDIView QLabel{
   border-style: none;
   background-color: transparent;
@@ -2663,37 +2658,12 @@ QMdiSubWindow:active {
   border:2px solid @AccentColor;
 }
 
-/*==================================================================================================
-Start page
-==================================================================================================*/
-QWidget#thumbnailWidget {
-  background-color: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 @ButtonTopBackgroundColor,stop:1 @ButtonBottomBackgroundColor);
-  border-radius: 8px;
-  border: 1px solid @GeneralBorderColor;
-}
-
-QWidget#thumbnailWidget[state="hovered"] {
-  border: 1px solid @AccentColor;
-}
-
-QWidget#thumbnailWidget[state="pressed"] {
-  border: 1px solid @AccentColor;
-}
-
 /**
  * Special handling for WB Tab Bar
  */
  #WbTabBar #WbTabBarMore {
   padding-right: 12px;
  }
-
-QPushButton[objectName="buttonIFCPropertiesDelete"] {
-  min-width: 100px;
-}
-
-QGroupBox[objectName="matOpsGrpBox"] QPushButton {
-  min-width: 235px;
-}
 
 
 Gui--WorkbenchComboBox {

@@ -564,8 +564,8 @@ Base::Vector3d ViewProviderMeasureBase::getTextDirection(Base::Vector3d elementD
         Gui::View3DInventorViewer* viewer = view->getViewer();
         viewDirection = toVector3d(viewer->getViewDirection()).Normalize();
         upDirection = toVector3d(viewer->getUpDirection()).Normalize();
-        // Measure doesn't work with this kind of active view.  Might be dependency graph, might be
-        // TechDraw, or ????
+        // Measure doesn't work with this kind of active view. It might be a non-3D view or the
+        // dependency graph may not be ready yet.
         // throw Base::RuntimeError("Measure doesn't work with this kind of active view.");
     }
     else {

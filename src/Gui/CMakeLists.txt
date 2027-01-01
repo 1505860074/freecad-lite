@@ -48,10 +48,6 @@ if(FREECAD_USE_3DCONNEXION_NAVLIB AND (MSVC OR APPLE))
     list(APPEND 3DCONNEXION_INCLUDE_DIR ${CMAKE_SOURCE_DIR}/src/3rdParty/3Dconnexion/inc)
 endif(FREECAD_USE_3DCONNEXION_NAVLIB AND (MSVC OR APPLE))
 
-if (BUILD_ADDONMGR)
-    add_definitions(-DBUILD_ADDONMGR )
-endif(BUILD_ADDONMGR)
-
 if (BUILD_TRACY_FRAME_PROFILER)
     add_definitions(-DBUILD_TRACY_FRAME_PROFILER)
 endif()
@@ -1528,8 +1524,14 @@ set(FreeCADGui_Configs
     3Dconnexion/3DConnexion.xml
 )
 
+set(FreeCADGui_Fonts
+    Fonts/osifont-lgpl3fe.ttf
+    Fonts/osifont-italic.ttf
+    Fonts/osifont.license
+)
+
 add_custom_target(FreeCADGui_Resources ALL
-    SOURCES ${FreeCADGui_Scripts} ${FreeCADGui_Configs}
+    SOURCES ${FreeCADGui_Scripts} ${FreeCADGui_Configs} ${FreeCADGui_Fonts}
 )
 
 fc_copy_sources(FreeCADGui_Resources
@@ -1543,11 +1545,23 @@ fc_target_copy_resource(FreeCADGui_Resources
     ${FreeCADGui_Configs}
 )
 
+fc_copy_sources(FreeCADGui_Resources
+    ${CMAKE_BINARY_DIR}/${CMAKE_INSTALL_DATADIR}/Gui
+    ${FreeCADGui_Fonts}
+)
+
 INSTALL(
     FILES
         ${FreeCADGui_Scripts}
     DESTINATION
         Ext/freecad/gui
+)
+
+INSTALL(
+    FILES
+        ${FreeCADGui_Fonts}
+    DESTINATION
+        ${CMAKE_INSTALL_DATADIR}/Gui/Fonts
 )
 
 INSTALL(

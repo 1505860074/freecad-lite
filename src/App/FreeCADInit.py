@@ -1374,7 +1374,7 @@ class InitPipeline:
 
     def added_python_packages(self) -> PathSet:
         """
-        Additional python packages installed by AddonManager/pip.
+        Additional python packages installed by pip or external addons.
         """
         major, minor, _ = platform.python_version_tuple()
         packages = self.user_home / "AdditionalPythonPackages"
@@ -1515,7 +1515,7 @@ class InitPipeline:
             sys_path=PathPriority.OverrideLast,
         )
 
-        # Additional installed packages (AddonManager/pip)
+        # Additional installed packages (pip/addons)
         search_paths.add(
             self.added_python_packages(),
             env_path=PathPriority.Ignore,

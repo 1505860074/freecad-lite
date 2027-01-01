@@ -449,7 +449,7 @@
       <item row="5" column="0">
        <widget class="Gui::PrefCheckBox" name="overlayAutoHideCheckBox">
         <property name="toolTip">
-         <string>Automatically hide overlaid dock panels when in non 3D view (e.g. TechDraw or Spreadsheet)</string>
+         <string>Automatically hide overlaid dock panels when in non 3D view (e.g. Spreadsheet)</string>
         </property>
         <property name="text">
          <string>Automatically hide in non-3D view</string>

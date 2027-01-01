@@ -1,8 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # SPDX-FileNotice: Part of the FreeCAD project.
 
-JtReader    export-ignore
-
 
 # ****************************************************************************
 # line endings
@@ -18,12 +16,6 @@ JtReader    export-ignore
 
 # in a directory in a bash use
 # find . -type f -name '*.*' | sed 's|.*\.||' | sort -u
-
-# in Mod directory for normalized modules
-# find AddonManager Arch Complete Draft Fem Material OpenSCAD Show Tux -type f -name '*.*' | sed 's|.*\.||' | sort -u
-
-# search for a specific file ending in normalized folders
-# find AddonManager Arch Complete Draft Fem Material OpenSCAD Show Tux -type f -name '*.emn'
 
 
 # normalize the line endings of the following files
@@ -45,16 +37,6 @@ JtReader    export-ignore
 *.xml text
 *.yml text
 
-# Fem specific files
-*.dat text
-*.frd text
-*.geo text
-*.inp text
-*.sif text
-*.unv text
-*.vtk text
-*.z88 text
-
 # files which are human readable
 # but for which it is not sure if normalize is ok
 # emn
@@ -64,51 +46,21 @@ JtReader    export-ignore
 # svg
 
 # binary files
-# FCMat
 # FCStd
 # ods
 # qm
 
 
-# line endings of the modules commented will be normalized
-
-# AddonManager/** -text
-# Arch/** -text
-# Draft/** -text
-# Fem/** -text
-# Material/** -text
-# OpenSCAD/** -text
-# Path/** -text
-# Show/** -text
-# Tux/** -text
-
-
 # line endings of the modules NOT commented will NOT be normalized
 # Be carefully changes here could affect a lot of files automatically!
 
-Cloud/** -text
-Drawing/** -text
 Import/** -text
-Inspection/** -text
-JtReader/** -text
 Measure/** -text
 Mesh/** -text
-MeshPart/** -text
 Part/** -text
 PartDesign/** -text
-Plot/** -text
-Points/** -text
-ReverseEngineering/** -text
-Robot/** -text
-Sandbox/** -text
 Sketcher/** -text
 Spreadsheet/** -text
-Start/** -text
-Surface/** -text
-TechDraw/** -text
-TemplatePyMod/** -text
-Test/** -text
-Web/** -text
 
 
 # this would let git manage the file endings automatically

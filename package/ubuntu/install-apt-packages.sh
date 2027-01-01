@@ -50,25 +50,19 @@ packages=(
   libgmock-dev
   libharfbuzz-dev
   libkdtree++-dev
-  libmedc-dev
   libocct-data-exchange-dev
   libocct-ocaf-dev
   libocct-visualization-dev
-  libopencamlib-dev
   libproj-dev
-  libpcl-dev
   libpyside6-dev
   libqt6opengl6-dev
   libqt6svg6-dev
   libshiboken6-dev
   libspnav-dev
-  libvtk9-dev
   libx11-dev
   libxerces-c-dev
   libyaml-cpp-dev
   libzipios++-dev
-  netgen
-  netgen-headers
   ninja-build
   nlohmann-json3-dev
   occt-draw
@@ -79,14 +73,10 @@ packages=(
   python3-dev
   python3-defusedxml
   python3-git
-  python3-lark
   python3-markdown
-  python3-matplotlib
-  python3-opencamlib
   python3-packaging
   python3-pip
   python3-ply
-  python3-pybind11
   python3-pivy
   python3-pyside6.qtcore
   python3-pyside6.qtgui

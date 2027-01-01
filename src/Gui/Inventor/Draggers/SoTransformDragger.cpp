@@ -490,11 +490,10 @@ void SoTransformDragger::setUpAutoScale(SoCamera* cameraIn)
         cameraSensor.attach(&localCamera->height);
         SoScale* localScaleNode = SO_GET_ANY_PART(this, "scaleNode", SoScale);
         localScaleNode->scaleFactor.disconnect();
-        // This check shouldn't be needed but since CAM has its own
-        // ViewProvider classes that implement setEdit but doesn't inherit from
-        // ViewProviderDragger, we need to call Std_TransformManip twice.
-        // This causes setEditViewer to be called twice and Coin throws an error
-        // for trying to disconnect twice.
+        // This check shouldn't be needed, but some view provider classes
+        // implement setEdit without inheriting from ViewProviderDragger, so
+        // Std_TransformManip can be called twice. This causes setEditViewer to
+        // be called twice and Coin throws an error when disconnecting twice.
         if (autoScaleResult.isConnectedFromField()) {
             autoScaleResult.disconnect(&draggerSize);
         }

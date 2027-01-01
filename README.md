@@ -157,7 +157,7 @@ cmake -B build/lite --preset release `
 ```
 
 - 构建目录固定为 `build/lite`（已被 `.gitignore` 忽略），保留即可增量编译，不要每次删除。
-- `-DCMAKE_CXX_FLAGS` / `-DCMAKE_C_FLAGS` 需要带上 MSVC 默认值并在末尾追加 `/utf-8`：源码是无 BOM 的 UTF-8（如 `src/Base/UnitsSchemasData.h` 中的 `° ′ ″`），中文 Windows（GBK 代码页）下不加 `/utf-8` 会报 `C2001 常量中有换行符`；若只写 `-DCMAKE_CXX_FLAGS="/utf-8"` 会覆盖默认 flags、丢掉 `/EHsc /GR`，使 `Clipper2Z` 等启用 `/WX` 的目标报 `C4530`。
+- `-DCMAKE_CXX_FLAGS` / `-DCMAKE_C_FLAGS` 需要带上 MSVC 默认值并在末尾追加 `/utf-8`：源码是无 BOM 的 UTF-8（如 `src/Base/UnitsSchemasData.h` 中的 `° ′ ″`），中文 Windows（GBK 代码页）下不加 `/utf-8` 会报 `C2001 常量中有换行符`；若只写 `-DCMAKE_CXX_FLAGS="/utf-8"` 会覆盖默认 flags、丢掉 `/EHsc /GR`，使启用 `/WX` 的目标报 `C4530`。
 - `FREECAD_COPY_*_TO_BUILD=ON` 会把 LibPack 的运行时 DLL 和 Qt 插件复制到构建目录，`build/lite/bin/FreeCAD.exe` 可直接运行。
 
 **2. 编译（日常只需这一步）**
@@ -201,28 +201,21 @@ python tools/lite/windows/apply_profile.py
 
 配置阶段（第 1 步）追加下面的 `-D` 参数，可以跳过 Lite 用不到的目标。开关都需要重新配置（`-Reconfigure` 或重新执行第 1 步）后生效；已经编过的旧 `.obj` 不会自动删除，要彻底瘦身需删除 `build/lite` 后重新配置并编译：
 
-| 开关 | 省下的 `.obj` | 说明 |
-| --- | ---: | --- |
-| `-DENABLE_DEVELOPER_TESTS=OFF` | 218（约 197 MB） | 不编译 `tests\` 下的 13 个 `*_tests_run.exe`，构建目录约省 213 MB |
-| `-DBUILD_TECHDRAW=OFF` | 98（约 114 MB） | TechDraw 当前只编后端 App（GUI 在 Lite 源码中已移除），没有其他模块链接它 |
-| `-DBUILD_MATERIAL=OFF` | 62（约 64 MB） | `Materials`/`MatGui`，无其他模块依赖；Lite 中前端本身是隐藏的 |
-| `-DBUILD_MEASURE=OFF` | 20（约 16 MB） | 关闭 TechDraw 后才没有其他依赖者（`MeasureSelection` 宏只用 `Part`） |
-| `-DBUILD_DRAFT=OFF`（可选，有风险） | 3（约 1 MB，安装目录约省 5 MB） | 编译耗时几乎为 0，但 `Part`/`PartDesign` 的 Python 代码有 `import Draft`，关闭后需实测是否走懒加载 |
-| `-DFREECAD_VERSION_INCLUDE_GIT=OFF` | — | 不把 git 版本写进构建，减少每次提交后的增量重编 |
+| 开关 | 说明 |
+| --- | --- |
+| `-DENABLE_DEVELOPER_TESTS=OFF` | 不编译 `tests\` 下的测试程序 |
+| `-DFREECAD_VERSION_INCLUDE_GIT=OFF` | 不把 git 版本写进构建，减少每次提交后的增量重编 |
 
-前四项同时启用约少编 400 个 `.obj`（约 13%），全量编译时间估计省 10–15%，裁剪后运行时约省 10 MB。**不要**关闭 `Part`、`PartDesign`、`Sketcher`、`Assembly`、`Spreadsheet`、`Mesh`、`Import`、`Show`：`3d_printer_design` 的 `scripts/common.py` 用 `Mesh.export` 导 STL、用 `Import` 导 STEP，`Assembly` 依赖 `Part`/`PartDesign`/`Spreadsheet`，`PartDesignGui` 依赖 `SketcherGui`/`PartGui`。
+当前源码树只保留 `Assembly`、`Import`、`Measure`、`Mesh`、`Part`、`PartDesign`、`Show`、`Sketcher`、`Spreadsheet` 模块；其余工作台模块已从源码树移除，不再提供单独的关闭开关。`3d_printer_design` 的 `scripts/common.py` 用 `Mesh.export` 导 STL、用 `Import` 导 STEP，`Assembly` 依赖 `Part`/`PartDesign`/`Spreadsheet`，`PartDesignGui` 依赖 `SketcherGui`/`PartGui`，因此这些保留模块不要关闭。
 
 配置命令末尾追加的写法示例（其余参数同第 1 步）：
 
 ```powershell
   -DENABLE_DEVELOPER_TESTS=OFF `
-  -DBUILD_TECHDRAW=OFF `
-  -DBUILD_MATERIAL=OFF `
-  -DBUILD_MEASURE=OFF `
   -DFREECAD_VERSION_INCLUDE_GIT=OFF
 ```
 
-说明：以上开关只在本节记录，`tools/lite/windows/build_lite.ps1` 默认没有启用；数据来自当前 `build/lite` 中已生成 `.obj` 的统计，尚未实际用这些开关重新配置和编译验证。
+说明：以上开关只在本节记录，`tools/lite/windows/build_lite.ps1` 默认没有启用；尚未实际用这些开关重新配置和编译验证。
 
 **6. 大文档打开优化**
 

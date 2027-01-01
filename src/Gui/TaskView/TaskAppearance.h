@@ -59,7 +59,6 @@ public:
 private Q_SLOTS:
     void setupConnections();
     void onChangeModeActivated(const QString&);
-    void onChangePlotActivated(const QString&);
     void onTransparencyValueChanged(int);
     void onPointSizeValueChanged(int);
     void onLineWidthValueChanged(int);

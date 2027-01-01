@@ -3,7 +3,6 @@
 set(PartGui_LIBS
     Part
     FreeCADGui
-    MatGui
 )
 
 if(BUILD_TRACY_FRAME_PROFILER)

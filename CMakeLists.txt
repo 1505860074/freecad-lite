@@ -86,7 +86,6 @@ SetupKDTree()
 SetupSanitizers()
 SetupYamlCpp()
 SetupZipIos()
-SetupClipper2()
 
 find_package(Qt6 REQUIRED COMPONENTS Core)
 set(FREECAD_QT_MAJOR_VERSION 6)
@@ -95,25 +94,13 @@ find_package(ICU REQUIRED COMPONENTS uc i18n)
 find_package(cpptrace QUIET)
 if(NOT FREECAD_LIBPACK_USE OR FREECAD_LIBPACK_CHECKFILE_CLBUNDLER OR FREECAD_LIBPACK_CHECKFILE_VERSION)
     SetupPython()
-    SetupPCL()
-    SetupPybind11()
     SetupXercesC()
     find_package(ZLIB REQUIRED)
     find_package(PyCXX REQUIRED)
     SetupOpenCasCade()
     if(BUILD_GUI)
-        # Do this before the check for SMESH because it depends on vtk
-        # that may have its own OpenGL check but possibly fails and leaves
-        # OPENGL_gl_LIBRARY empty that results into linker errors
         SetupOpenGL()
     endif(BUILD_GUI)
-    SetupSalomeSMESH()
-    if (BUILD_FEM_NETGEN)
-        set(NETGEN_DEFINITIONS -DNO_PARALLEL_THREADS -DOCCGEOMETRY)
-        if (NOT FREECAD_USE_EXTERNAL_SMESH)
-            find_package(NETGEN REQUIRED)
-        endif()
-    endif()
     SetupSwig()
     SetupEigen()
     # This file is included directly due to some cMake macros that are defined within.
@@ -125,25 +112,15 @@ if(NOT FREECAD_LIBPACK_USE OR FREECAD_LIBPACK_CHECKFILE_CLBUNDLER OR FREECAD_LIB
         SetupCoinPivy()
         SetupSpaceball()
         SetupShibokenAndPyside()
-        SetupMatplotlib()
     endif(BUILD_GUI)
 
     # SetupCoinPivy can overwrite find_package(Boost) output so keep this after.
     SetupBoost()
 
-    if(BUILD_BIM)
-        SetupLark()
-        find_python_runtime_dep(ifcopenshell ifcopenshell ifcopenshell_VERSION "IFC files support disabled.")
-    endif()
     if(BUILD_ASSEMBLY)
         find_python_runtime_dep(av av av_VERSION "Assembly simulation video export will not work properly.")
         find_python_runtime_dep(pillow PIL pillow_VERSION "Assembly simulation video export will not work properly.")
     endif()
-
-    # HDF5 might have been imported by any of the above dependencies (SMESH, VTK, ...)
-    # and added _FORTIFY_SOURCE defines to the build. Clean them at the end of import chains
-    # to make sure nothing will reinstate them.
-    hdf5_clean_fortify_source()
 endif()
 
 SetLibraryVersions()

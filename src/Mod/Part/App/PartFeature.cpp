@@ -76,7 +76,6 @@
 #include <Base/Rotation.h>
 #include <Base/Stream.h>
 #include <Base/Tools.h>
-#include <Mod/Material/App/MaterialManager.h>
 
 #include "Geometry.h"
 #include "PartFeature.h"
@@ -97,8 +96,8 @@ PROPERTY_SOURCE(Part::Feature, App::GeoFeature)
 Feature::Feature()
 {
     ADD_PROPERTY(Shape, (TopoDS_Shape()));
-    auto mat = Materials::MaterialManager::defaultMaterial();
-    ADD_PROPERTY(ShapeMaterial, (*mat));
+    App::Material mat = App::Material::getDefaultAppearance();
+    ADD_PROPERTY(ShapeMaterial, (mat));
 }
 
 Feature::~Feature() = default;
@@ -140,13 +139,13 @@ PyObject* Feature::getPyObject()
 
 void Feature::copyMaterial(Feature* feature)
 {
-    auto mat = Materials::MaterialManager::defaultMaterial();
-    if (feature) {
-        if (ShapeMaterial.getValue().getUUID() != feature->ShapeMaterial.getValue().getUUID()) {
-            if (ShapeMaterial.getValue().getUUID() == mat->getUUID()) {
-                ShapeMaterial.setValue(feature->ShapeMaterial.getValue());
-            }
-        }
+    if (!feature) {
+        return;
+    }
+    const App::Material& current = ShapeMaterial.getValue();
+    const App::Material& source = feature->ShapeMaterial.getValue();
+    if (current.getType() == App::Material::DEFAULT && current != source) {
+        ShapeMaterial.setValue(source);
     }
 }
 
@@ -913,17 +912,12 @@ TopoDS_Shape Feature::getShape(
 
 App::Material Feature::getMaterialAppearance() const
 {
-    return ShapeMaterial.getValue().getMaterialAppearance();
+    return ShapeMaterial.getValue();
 }
 
 void Feature::setMaterialAppearance(const App::Material& material)
 {
-    try {
-        ShapeMaterial.setValue(material);
-    }
-    catch (const Base::Exception& e) {
-        e.reportException();
-    }
+    ShapeMaterial.setValue(material);
 }
 
 // Toponaming project March 2024:  This method should be going away when we get to the python layer.

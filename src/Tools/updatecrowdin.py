@@ -88,8 +88,6 @@ from PySide6 import QtCore
 
 TsFile = namedtuple("TsFile", ["filename", "src_path"])
 
-LEGACY_NAMING_MAP = {"Draft.ts": "draft.ts"}
-
 # Map Crowdin language codes to standard ISO 639-1 codes for filenames.
 # Crowdin uses "sv-SE" for Swedish but per ISO 639-1, "sv" is the correct
 # generic code (covers sv-SE, sv-FI, sv-AX).
@@ -98,134 +96,19 @@ LANGUAGE_CODE_MAP = {
     "sv-SE": "sv",
 }
 
-# Locations that require QM file generation (predominantly Python workbenches)
-GENERATE_QM = {
-    "AddonManager",
-    "Arch",
-    "Cloud",
-    "Draft",
-    "Inspection",
-    "OpenSCAD",
-    "Tux",
-    "Help",
-}
-
-# locations list contains Module name, relative path to translation folder and relative path to qrc file
+# locations list contains Module name and relative path to translation folder
 
 locations = [
-    ["App", "../App/Resources/translations", "../App/Resources/App.qrc"],
-    ["Arch", "../Mod/BIM/Resources/translations", "../Mod/BIM/Resources/Arch.qrc"],
-    ["App", "../App/Resources/translations", "../App/Resources/App.qrc"],
-    ["Arch", "../Mod/BIM/Resources/translations", "../Mod/BIM/Resources/Arch.qrc"],
-    [
-        "Assembly",
-        "../Mod/Assembly/Gui/Resources/translations",
-        "../Mod/Assembly/Gui/Resources/Assembly.qrc",
-    ],
-    [
-        "draft",
-        "../Mod/Draft/Resources/translations",
-        "../Mod/Draft/Resources/Draft.qrc",
-    ],
-    ["Base", "../Base/Resources/translations", "../Base/Resources/Base.qrc"],
-    [
-        "Fem",
-        "../Mod/Fem/Gui/Resources/translations",
-        "../Mod/Fem/Gui/Resources/Fem.qrc",
-    ],
-    ["FreeCAD", "../Gui/Language", "../Gui/Language/translation.qrc"],
-    ["Help", "../Mod/Help/Resources/translations", "../Mod/Help/Resources/Help.qrc"],
-    [
-        "Inspection",
-        "../Mod/Inspection/Gui/Resources/translations",
-        "../Mod/Inspection/Gui/Resources/Inspection.qrc",
-    ],
-    [
-        "Material",
-        "../Mod/Material/Gui/Resources/translations",
-        "../Mod/Material/Gui/Resources/Material.qrc",
-    ],
-    [
-        "Measure",
-        "../Mod/Measure/Gui/Resources/translations",
-        "../Mod/Measure/Gui/Resources/Measure.qrc",
-    ],
-    [
-        "Mesh",
-        "../Mod/Mesh/Gui/Resources/translations",
-        "../Mod/Mesh/Gui/Resources/Mesh.qrc",
-    ],
-    [
-        "MeshPart",
-        "../Mod/MeshPart/Gui/Resources/translations",
-        "../Mod/MeshPart/Gui/Resources/MeshPart.qrc",
-    ],
-    [
-        "OpenSCAD",
-        "../Mod/OpenSCAD/Resources/translations",
-        "../Mod/OpenSCAD/Resources/OpenSCAD.qrc",
-    ],
-    [
-        "Part",
-        "../Mod/Part/Gui/Resources/translations",
-        "../Mod/Part/Gui/Resources/Part.qrc",
-    ],
-    [
-        "PartDesign",
-        "../Mod/PartDesign/Gui/Resources/translations",
-        "../Mod/PartDesign/Gui/Resources/PartDesign.qrc",
-    ],
-    [
-        "CAM",
-        "../Mod/CAM/Gui/Resources/translations",
-        "../Mod/CAM/Gui/Resources/CAM.qrc",
-    ],
-    [
-        "Points",
-        "../Mod/Points/Gui/Resources/translations",
-        "../Mod/Points/Gui/Resources/Points.qrc",
-    ],
-    [
-        "ReverseEngineering",
-        "../Mod/ReverseEngineering/Gui/Resources/translations",
-        "../Mod/ReverseEngineering/Gui/Resources/ReverseEngineering.qrc",
-    ],
-    [
-        "Robot",
-        "../Mod/Robot/Gui/Resources/translations",
-        "../Mod/Robot/Gui/Resources/Robot.qrc",
-    ],
-    [
-        "Sketcher",
-        "../Mod/Sketcher/Gui/Resources/translations",
-        "../Mod/Sketcher/Gui/Resources/Sketcher.qrc",
-    ],
-    [
-        "Spreadsheet",
-        "../Mod/Spreadsheet/Gui/Resources/translations",
-        "../Mod/Spreadsheet/Gui/Resources/Spreadsheet.qrc",
-    ],
-    [
-        "StartPage",
-        "../Mod/Start/Gui/Resources/translations",
-        "../Mod/Start/Gui/Resources/Start.qrc",
-    ],
-    [
-        "Surface",
-        "../Mod/Surface/Gui/Resources/translations",
-        "../Mod/Surface/Gui/Resources/Surface.qrc",
-    ],
-    [
-        "Test",
-        "../Mod/Test/Gui/Resources/translations",
-        "../Mod/Test/Gui/Resources/Test.qrc",
-    ],
-    [
-        "TechDraw",
-        "../Mod/TechDraw/Gui/Resources/translations",
-        "../Mod/TechDraw/Gui/Resources/TechDraw.qrc",
-    ],
-    ["Tux", "../Mod/Tux/Resources/translations", "../Mod/Tux/Resources/Tux.qrc"],
+    ["App", "../App/Resources/translations"],
+    ["Base", "../Base/Resources/translations"],
+    ["FreeCAD", "../Gui/Language"],
+    ["Assembly", "../Mod/Assembly/Gui/Resources/translations"],
+    ["Measure", "../Mod/Measure/Gui/Resources/translations"],
+    ["Mesh", "../Mod/Mesh/Gui/Resources/translations"],
+    ["Part", "../Mod/Part/Gui/Resources/translations"],
+    ["PartDesign", "../Mod/PartDesign/Gui/Resources/translations"],
+    ["Sketcher", "../Mod/Sketcher/Gui/Resources/translations"],
+    ["Spreadsheet", "../Mod/Spreadsheet/Gui/Resources/translations"],
 ]
 
 THRESHOLD = 25  # how many % must be translated for the translation to be included in FreeCAD
@@ -499,30 +382,6 @@ def _apply_installer(updater, lang, enabled):
         _merge_installer(lang / f"{locale}.nsh", source, translations)
 
 
-def updateqrc(qrcpath: Path, qmpath: Path) -> None:
-    relative = Path(os.path.relpath(qmpath, qrcpath.parent)).as_posix()
-    entry = f"<file>{relative}</file>"
-    resources = qrcpath.read_text(encoding="utf-8").splitlines(keepends=True)
-    if any(line.strip() == entry for line in resources):
-        return
-
-    pos = max(
-        (i + 1 for i, line in enumerate(resources) if line.rstrip().endswith(".qm</file>")),
-        default=None,
-    )
-    if pos is None:
-        pos = max(
-            (i for i, line in enumerate(resources) if "</qresource>" in line),
-            default=None,
-        )
-    if pos is None:
-        raise ValueError(f"Couldn't add QM entry to {qrcpath}: missing </qresource>")
-
-    resources.insert(pos, f"        {entry}\n")
-    qrcpath.write_text("".join(resources), encoding="utf-8")
-    print("successfully updated ", qrcpath)
-
-
 def translatorLabel(code):
     locale = QtCore.QLocale
     name = locale.languageToString(locale(code).language())
@@ -583,9 +442,6 @@ def updateTranslatorCpp(lncode):
     print(f"{name} ({filecode}) added Translator.cpp")
 
 
-TranslationJob = tuple[Path, Path | None]
-
-
 def sortElements(
     parent: ET.Element,
     tag: str,
@@ -627,9 +483,9 @@ def normalizeCatalog(root: ET.Element) -> None:
         )
 
 
-def writeTranslations(jobs: dict[Path, TranslationJob]) -> list[str]:
+def writeTranslations(jobs: dict[Path, Path]) -> list[str]:
     errors = []
-    for target, (source, qrc) in jobs.items():
+    for target, source in jobs.items():
         try:
             parser = ET.XMLParser(target=ET.TreeBuilder(insert_comments=True, insert_pis=True))
             root = ET.parse(source, parser=parser).getroot()
@@ -637,12 +493,6 @@ def writeTranslations(jobs: dict[Path, TranslationJob]) -> list[str]:
             prolog = b'<?xml version="1.0" encoding="utf-8"?>\n<!DOCTYPE TS>\n'
             target.write_bytes(prolog + ET.tostring(root, encoding="utf-8") + b"\n")
 
-            if qrc is not None:
-                subprocess.run(["lrelease", target], check=True, stderr=subprocess.PIPE, text=True)
-                updateqrc(qrc, target.with_suffix(".qm"))
-
-        except subprocess.CalledProcessError as error:
-            errors.append(f"{target}: {error.stderr.strip() or error}")
         except Exception as error:
             errors.append(f"{target}: {type(error).__name__}: {error}")
     return errors
@@ -658,22 +508,19 @@ def applyTranslations(languages: list[str]) -> None:
         with zipfile.ZipFile(archive) as zfile:
             zfile.extractall(tempfolder)
 
-        legacy_names = {crowdin[:-3]: local[:-3] for local, crowdin in LEGACY_NAMING_MAP.items()}
-        jobs: dict[Path, TranslationJob] = {}
+        jobs: dict[Path, Path] = {}
         for lncode in languages:
             if lncode == "en":
                 continue
 
             filecode = LANGUAGE_CODE_MAP.get(lncode, lncode)
-            for module, targetdir, qrc in locations:
+            for module, targetdir in locations:
                 source = Path(tempfolder) / lncode / f"{module}.ts"
                 if not source.exists():
                     continue
 
-                name = legacy_names.get(module, module)
-                target = Path(targetdir) / f"{name}_{filecode}.ts"
-                qrcpath = Path(qrc) if name in GENERATE_QM else None
-                jobs[target] = source, qrcpath
+                target = Path(targetdir) / f"{module}_{filecode}.ts"
+                jobs[target] = source
 
         errors = writeTranslations(jobs)
         if errors:
@@ -763,7 +610,7 @@ if __name__ == "__main__":
         all_ts_files = glob.glob("../**/*.ts", recursive=True)
         # Remove the file extensions
         ts_files_wo_ext = [splitext(f)[0] for f in all_ts_files]
-        # Filter out any file that has another file as a substring. E.g. Draft is a substring of Draft_en
+        # Filter out any file that has another file as a substring. E.g. App is a substring of App_en
         main_ts_files = list(
             filter(
                 lambda f: not [a for a in ts_files_wo_ext if a in f and f != a],
@@ -771,12 +618,7 @@ if __name__ == "__main__":
             )
         )
         # Create tuples to map Crowdin name with local path name
-        names_and_path = [(f"{basename(f)}.ts", f"{f}.ts") for f in main_ts_files]
-        # Accommodate for legacy naming
-        ts_files = [
-            TsFile(LEGACY_NAMING_MAP[a] if a in LEGACY_NAMING_MAP else a, b)
-            for (a, b) in names_and_path
-        ]
+        ts_files = [TsFile(f"{basename(f)}.ts", f"{f}.ts") for f in main_ts_files]
         updater.update(ts_files)
         updater.put_catalog(_INSTALLER_CATALOG, _installer_source(_INSTALLER_LANG))
 

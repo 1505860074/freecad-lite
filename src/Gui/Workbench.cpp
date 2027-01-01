@@ -790,12 +790,6 @@ MenuItem* StdWorkbench::setupMenuBar() const
     // Tools
     auto tool = new MenuItem(menuBar);
     tool->setCommand("&Tools");
-#ifdef BUILD_ADDONMGR
-    if (Application::Instance->commandManager().getCommandByName("Std_AddonMgr")) {
-        *tool << "Std_AddonMgr"
-              << "Separator";
-    }
-#endif
     *tool << "Std_Measure"
           << "Std_MassProperties"
           << "Std_UnitsCalculator"
@@ -839,7 +833,7 @@ MenuItem* StdWorkbench::setupMenuBar() const
     help->setCommand("&Help");
     *help << "Std_WhatsThis"
           << "Separator"
-          // Start page and additional separator are dynamically inserted here
+          // Additional dynamic entries and a separator may be inserted here
           << "Std_FreeCADUserHub" << "Std_FreeCADForum" << "Std_ReportBug" << "Separator"
           << "Std_RestartInSafeMode" << "Separator"
           << "Std_DevHandbook" << "Std_PythonHelp" << "Separator"

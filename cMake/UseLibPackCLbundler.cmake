@@ -18,8 +18,6 @@ set(COIN3D_LIBRARIES optimized ${COIN3D_LIBRARY_RELEASE}
                      debug ${COIN3D_LIBRARY_DEBUG})
 set(COIN3D_FOUND TRUE)
 
-set(NETGENDATA ${FREECAD_LIBPACK_DIR}/include/netgen)
-
 if(FREECAD_USE_FREETYPE)
     set(FREETYPE_INCLUDE_DIR_freetype2 ${FREECAD_LIBPACK_DIR}/include/freetype2)
 endif(FREECAD_USE_FREETYPE)

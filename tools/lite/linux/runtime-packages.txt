@@ -1,6 +1,6 @@
 # Conda packages used to create the FreeCAD Lite runtime environment.
 # Example: micromamba create -p /opt/freecad-lite -c conda-forge --file runtime-packages.txt
-# Then run post_install.py to prune dev files and unused VTK/bindings.
+# Then run post_install.py to prune dev files and unused optional bindings.
 _openmp_mutex=4.5=20_gnu
 alsa-lib=1.2.16.1=h7cc23a3_1
 bzip2=1.0.8=hda65f42_10
