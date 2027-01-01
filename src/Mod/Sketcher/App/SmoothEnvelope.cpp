@@ -911,6 +911,7 @@ VPath reconstructCyclePoints(
     const int startEdge = componentEdges.front();
     const int startNode = edgeNodes[startEdge].first;
     std::set<int> used;
+    const std::set<int> allowed(componentEdges.begin(), componentEdges.end());
     VPath result;
     int currentNode = startNode;
     int currentEdge = startEdge;
@@ -945,7 +946,6 @@ VPath reconstructCyclePoints(
     }
 
     // Walk the ordered edges from startNode again, appending oriented points.
-    const std::set<int> allowed(componentEdges.begin(), componentEdges.end());
     int node = startNode;
     for (int e : ordered) {
         if (!allowed.count(e)) {
