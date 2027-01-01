@@ -22,22 +22,18 @@
 # --------------------------------------------------------------------------
 
 """
-this test will FAIL on current main branch, and will PASS with PR #26963 ie. the fix.
-current main at: https://github.com/FreeCAD/FreeCAD/tree/24f0c8e2c321bb202410feae84eb58779ba8e8d2
-
-add test to validate App:Link placement
+Regression tests for Part::Mirroring placement handling.
 """
 
 import unittest
 import FreeCAD as App
 import Part
-import Draft
 
 
 class TestPartMirroringRegression(unittest.TestCase):
     """Regression test for GitHub issue #27365.
 
-    Part::Mirroring with Draft Clone produces incorrect results after PR #26963.
+    Part::Mirroring with a placed source shape produced incorrect results after PR #26963.
     The mirror position shifts on recompute when the source has non-identity Placement.
     """
 
@@ -47,14 +43,11 @@ class TestPartMirroringRegression(unittest.TestCase):
     def tearDown(self):
         App.closeDocument(self.doc.Name)
 
-    def testMirroringWithDraftCloneStability(self):
+    def testMirroringWithPlacedShapeStability(self):
         """Test that Part::Mirroring position is stable across recomputes.
 
-        This test reproduces issue #27365: mirroring a Draft Clone that has
-        placement, and causes the mirror position to be incorrect and/or shift
-        on recompute.
-
-        This test FAILS on current main (after PR #26963) and should pass after a fix is applied.
+        This test reproduces issue #27365: mirroring a placed source shape
+        causes the mirror position to be incorrect and/or shift on recompute.
         """
         # create sketch at origin
         sketch = self.doc.addObject("Sketcher::SketchObject", "Sketch")
@@ -64,24 +57,25 @@ class TestPartMirroringRegression(unittest.TestCase):
         sketch.addGeometry(Part.LineSegment(App.Vector(0, 10, 0), App.Vector(0, 0, 0)), False)
         self.doc.recompute()
 
-        # create draft clone at X=30 with 90° rotation around Z
-        clone = Draft.make_clone(sketch)
-        clone.Placement = App.Placement(App.Vector(30, 0, 0), App.Rotation(App.Vector(0, 0, 1), 90))
+        # create a placed shape copy at X=30 with 90° rotation around Z
+        placed = self.doc.addObject("Part::Feature", "Placed")
+        placed.Shape = sketch.Shape.copy()
+        placed.Placement = App.Placement(App.Vector(30, 0, 0), App.Rotation(App.Vector(0, 0, 1), 90))
         self.doc.recompute()
 
-        # verify clone is positioned correctly
-        clone_bbox = clone.Shape.BoundBox
-        clone_center_x = (clone_bbox.XMin + clone_bbox.XMax) / 2
+        # verify source is positioned correctly
+        placed_bbox = placed.Shape.BoundBox
+        placed_center_x = (placed_bbox.XMin + placed_bbox.XMax) / 2
         self.assertAlmostEqual(
-            clone_center_x,
+            placed_center_x,
             30.0,
             delta=5.0,
-            msg=f"clone should be centered around X=30, but is at X={clone_center_x:.2f}",
+            msg=f"source shape should be centered around X=30, but is at X={placed_center_x:.2f}",
         )
 
         # mirror across YZ plane (X=0, normal in +X direction)
         mirror = self.doc.addObject("Part::Mirroring", "Mirror")
-        mirror.Source = clone
+        mirror.Source = placed
         mirror.Base = App.Vector(0, 0, 0)
         mirror.Normal = App.Vector(1, 0, 0)
         self.doc.recompute()
@@ -90,12 +84,12 @@ class TestPartMirroringRegression(unittest.TestCase):
         initial_bbox = mirror.Shape.BoundBox
         initial_center_x = (initial_bbox.XMin + initial_bbox.XMax) / 2
 
-        # mirror should be on opposite side of plane from clone
-        # clone is at X≈30, plane at X=0, so mirror should be at X≈-30
+        # mirror should be on opposite side of plane from the placed shape
+        # placed shape is near X=30, plane at X=0, so mirror should be near X=-30
         self.assertLess(
             initial_center_x,
             -20.0,
-            msg=f"mirror should be at X≈-30 (opposite side of X=0 from clone at X≈30), "
+            msg=f"mirror should be near X=-30 (opposite side of X=0 from the placed shape), "
             f"but is at X={initial_center_x:.2f}",
         )
 

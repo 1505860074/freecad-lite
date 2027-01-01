@@ -388,7 +388,7 @@ private:
         char* Name = nullptr;
         const char* DocName = nullptr;
         const char* optionSource = nullptr;
-        std::string defaultOptions = "User parameter:BaseApp/Preferences/Mod/Draft";
+        std::string defaultOptions = "User parameter:BaseApp/Preferences/Mod/Import";
         bool IgnoreErrors = true;
         if (
             !PyArg_ParseTuple(args.ptr(), "et|sbs", "utf-8", &Name, &DocName, &IgnoreErrors, &optionSource)
@@ -451,7 +451,7 @@ private:
         std::string filePath;
         std::string layerName;
         const char* optionSource = nullptr;
-        std::string defaultOptions = "User parameter:BaseApp/Preferences/Mod/Draft";
+        std::string defaultOptions = "User parameter:BaseApp/Preferences/Mod/Import";
         int versionParm = -1;
         bool versionOverride = false;
         bool polyOverride = false;
@@ -567,7 +567,7 @@ private:
         std::string filePath;
         std::string layerName;
         const char* optionSource = nullptr;
-        std::string defaultOptions = "User parameter:BaseApp/Preferences/Mod/Draft";
+        std::string defaultOptions = "User parameter:BaseApp/Preferences/Mod/Import";
         int versionParm = -1;
         bool versionOverride = false;
         bool polyOverride = false;

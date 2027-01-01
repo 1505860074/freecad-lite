@@ -41,10 +41,11 @@ namespace Import
 
 enum class ImportMode
 {
-    EditableDraft,
-    EditablePrimitives,
-    IndividualShapes,
-    FusedShapes
+    // Numeric values are kept stable for existing user preferences. Value 0 is a
+    // legacy import mode that falls back to EditablePrimitives.
+    EditablePrimitives = 1,
+    IndividualShapes = 2,
+    FusedShapes = 3
 };
 
 class ImportExport ImpExpDxfRead: public CDxfRead
@@ -55,10 +56,7 @@ public:
     ImpExpDxfRead(ImpExpDxfRead&&) = delete;
     void operator=(const ImpExpDxfRead&) = delete;
     void operator=(ImpExpDxfRead&&) = delete;
-    ~ImpExpDxfRead() override
-    {
-        Py_XDECREF(DraftModule);
-    }
+    ~ImpExpDxfRead() override = default;
     static std::map<std::string, int> PreScan(const std::string& filepath);
     void StartImport() override;
 
@@ -120,8 +118,6 @@ public:
     ) override;
     void OnReadPolyline(std::list<VertexInfo>& /*vertices*/, int flags) override;
 
-    std::string Deformat(const char* text);  // Removes DXF formatting from texts
-
     std::string getOptionSource()
     {
         return m_optionSource;
@@ -148,7 +144,6 @@ private:
             Arc,
             Ellipse,
             Spline,
-            PolylineFlattened,  // Polyline imported as a simple Part::Feature with a TopoDS_Wire
             PolylineParametric  // Polyline imported as a Part::Compound of Part primitives
         };
 
@@ -168,56 +163,21 @@ private:
     {
         return {point3d.x, point3d.y, point3d.z};
     }
-    void MoveToLayer(App::DocumentObject* object) const;
+    bool m_warnedTextSkipped = false;
     // Combine all the shapes in the given shapes collection into a single shape, and AddObject that
     // to the drawing. unref's all the shapes in the collection, possibly freeing them.
     void CombineShapes(std::list<TopoDS_Shape>& shapes, const char* nameBase) const;
     TopoDS_Shape CombineShapesToCompound(const std::list<TopoDS_Shape>& shapes) const;
-    PyObject* DraftModule = nullptr;
     std::set<std::string> m_referencedBlocks;
     void ComposeBlocks();
     void ComposeParametricBlock(const std::string& blockName, std::set<std::string>& composed);
     void ComposeFlattenedBlock(const std::string& blockName, std::set<std::string>& composed);
     Part::Compound* createParametricPolylineCompound(const TopoDS_Wire& wire, const char* name);
-    Part::Feature* createFlattenedPolylineFeature(const TopoDS_Wire& wire, const char* name);
 
 protected:
-    PyObject* getDraftModule()
-    {
-        if (DraftModule == nullptr) {
-            static int times = 0;
-            DraftModule = PyImport_ImportModule("Draft");
-            if (DraftModule == nullptr && times++ == 0) {
-                ImportError("Unable to locate \"Draft\" module");
-            }
-        }
-        return DraftModule;
-    }
-    CDxfRead::Layer* MakeLayer(const std::string& name, ColorIndex_t color, std::string&& lineType) override;
-
     TopoDS_Wire BuildWireFromPolyline(std::list<VertexInfo>& vertices, int flags);
-    void CreateFlattenedPolyline(const TopoDS_Wire& wire, const char* name);
     void CreateParametricPolyline(const TopoDS_Wire& wire, const char* name);
 
-    // Overrides for layer management so we can record the layer objects in the FreeCAD drawing that
-    // are associated with the layers in the DXF.
-    class Layer: public CDxfRead::Layer
-    {
-    public:
-        Layer(const std::string& name, ColorIndex_t color, std::string&& lineType, PyObject* drawingLayer);
-        Layer(const Layer&) = delete;
-        Layer(Layer&&) = delete;
-        void operator=(const Layer&) = delete;
-        void operator=(Layer&&) = delete;
-        ~Layer() override;
-        // The View object for the layer or Py_None (e.g. if no gui)
-        PyObject* const DraftLayerView;
-        std::vector<App::DocumentObject*> Contents;
-        void FinishLayer() const;
-        App::PropertyLinkListHidden* GroupContents;
-    };
-
-    using FeaturePythonBuilder = std::function<App::FeaturePython*(const Base::Matrix4D& transform)>;
     // Block management
     class Block
     {
@@ -253,7 +213,6 @@ protected:
         const int Flags;
         std::map<CDxfRead::CommonEntityAttributes, std::list<GeometryBuilder>> GeometryBuilders;
         std::map<CDxfRead::CommonEntityAttributes, std::list<Insert>> Inserts;
-        std::map<CDxfRead::CommonEntityAttributes, std::list<FeaturePythonBuilder>> FeaturePythonBuilders;
     };
 
 private:
@@ -307,10 +266,6 @@ protected:
         virtual void AddGeometry(const GeometryBuilder& builder) = 0;
         // Called by OnReadInsert to add App::Link or other C++-created objects
         virtual void AddObject(App::DocumentObject* obj, const char* nameBase) = 0;
-        // Called by OnReadXxxx functions to add FeaturePython (draft) objects.
-        // Because we can't readily copy Draft objects, this method instead takes a builder which,
-        // when called, creates and returns the object.
-        virtual void AddObject(FeaturePythonBuilder shapeBuilder) = 0;
         // Called by OnReadInsert to either remember in a nested block or expand the block into the
         // drawing
         // This method is now obsolete with the App::Link implementation
@@ -338,7 +293,6 @@ protected:
         void AddObject(const TopoDS_Shape& shape, const char* nameBase) override;
         void AddGeometry(const GeometryBuilder& builder) override;
         void AddObject(App::DocumentObject* obj, const char* nameBase) override;
-        void AddObject(FeaturePythonBuilder shapeBuilder) override;
         void AddInsert(
             const Base::Vector3d& point,
             const Base::Vector3d& scale,
@@ -384,75 +338,11 @@ protected:
             link->ScaleVector.setValue(scale);
 
             this->AddObject(link, "Link");
-
-            // Instantiate text annotation objects from this block and any blocks it
-            // references via nested INSERTs. These cannot be part of the App::Link geometry.
-            {
-                Base::Matrix4D insertMatrix;
-                insertMatrix.scale(scale.x, scale.y, scale.z);
-                insertMatrix.rotZ(rotation);
-                insertMatrix.move(point.x, point.y, point.z);
-
-                CDxfRead::CommonEntityAttributes savedAttributes = Reader.m_entityAttributes;
-                std::set<std::string> expandingBlocks;
-                std::function<
-                    void(const std::string&, const Base::Matrix4D&, const CDxfRead::CommonEntityAttributes&)>
-                    expandBlockText = [&](const std::string& blockName,
-                                          const Base::Matrix4D& transform,
-                                          const CDxfRead::CommonEntityAttributes& parentAttributes) {
-                        if (!expandingBlocks.insert(blockName).second) {
-                            return;  // Circular reference guard
-                        }
-                        auto it = Reader.Blocks.find(blockName);
-                        if (it != Reader.Blocks.end()) {
-                            const Block& blk = it->second;
-                            for (const auto& [attributes, builders] : blk.FeaturePythonBuilders) {
-                                Reader.m_entityAttributes = attributes;
-                                Reader.m_entityAttributes.ResolveByBlockAttributes(parentAttributes);
-                                for (const auto& builder : builders) {
-                                    App::FeaturePython* feature = builder(transform);
-                                    if (feature != nullptr) {
-                                        Reader.MoveToLayer(feature);
-                                        Reader._addOriginalLayerProperty(feature);
-                                        Reader.ApplyGuiStyles(feature);
-                                        Reader.IncrementCreatedObjectCount();
-                                    }
-                                }
-                            }
-                            for (const auto& [attributes, inserts] : blk.Inserts) {
-                                CDxfRead::CommonEntityAttributes nestedAttrs = attributes;
-                                nestedAttrs.ResolveByBlockAttributes(parentAttributes);
-                                for (const auto& nestedInsert : inserts) {
-                                    Base::Matrix4D nestedMatrix;
-                                    nestedMatrix.scale(
-                                        nestedInsert.Scale.x,
-                                        nestedInsert.Scale.y,
-                                        nestedInsert.Scale.z
-                                    );
-                                    nestedMatrix.rotZ(nestedInsert.Rotation);
-                                    nestedMatrix.move(
-                                        nestedInsert.Point.x,
-                                        nestedInsert.Point.y,
-                                        nestedInsert.Point.z
-                                    );
-                                    expandBlockText(
-                                        nestedInsert.Name,
-                                        transform * nestedMatrix,
-                                        nestedAttrs
-                                    );
-                                }
-                            }
-                        }
-                        expandingBlocks.erase(blockName);
-                    };
-                expandBlockText(name, insertMatrix, savedAttributes);
-                Reader.m_entityAttributes = savedAttributes;
-            }
         }
     };
     class ShapeSavingEntityCollector: public DrawingEntityCollector
     {
-        // This places draft objects into the drawing but stashes away Shapes.
+        // This stashes away shapes rather than placing them in the drawing.
     public:
         ShapeSavingEntityCollector(
             ImpExpDxfRead& reader,
@@ -481,28 +371,6 @@ protected:
     private:
         std::map<CDxfRead::CommonEntityAttributes, std::list<TopoDS_Shape>>& ShapesList;
     };
-#ifdef LATER
-    class PolylineEntityCollector: public CombiningDrawingEntityCollector
-    {
-        // This places draft objects into the drawing but stashes away Shapes.
-    public:
-        explicit PolylineEntityCollector(CDxfRead& reader)
-            : CombiningDrawingEntityCollector(reader)
-            , previousMmergeOption(reader.m_mergeOption)
-        {
-            // TODO: We also have to temporarily shift from DraftObjects to some other mode so the
-            // pieces of the polyline some through as shapes and not Draft objects, or maybe the
-            // polyline builder should not call OnArcRead and OnLineRead to do their dirty work.
-        }
-        ~PolylineEntityCollector();
-
-        void AddObject(Part::TopoShape* shape) override;
-        void AddObject(App::FeaturePython* shape) override;
-
-    private:
-        const EntityCollector* previousEntityCollector;
-    };
-#endif
     class BlockDefinitionCollector: public EntityCollector
     {
         // Collect all the entities plus their entityAttrubutes into given collections.
@@ -510,13 +378,11 @@ protected:
         BlockDefinitionCollector(
             ImpExpDxfRead& reader,
             std::map<CDxfRead::CommonEntityAttributes, std::list<GeometryBuilder>>& buildersList,
-            std::map<CDxfRead::CommonEntityAttributes, std::list<Block::Insert>>& insertsList,
-            std::map<CDxfRead::CommonEntityAttributes, std::list<FeaturePythonBuilder>>& featurePythonBuildersList
+            std::map<CDxfRead::CommonEntityAttributes, std::list<Block::Insert>>& insertsList
         )
             : EntityCollector(reader)
             , BuildersList(buildersList)
             , InsertsList(insertsList)
-            , FeaturePythonBuildersList(featurePythonBuildersList)
         {}
 
         // TODO: We will want AddAttributeDefinition as well.
@@ -543,11 +409,6 @@ protected:
             );
         }
 
-        void AddObject(FeaturePythonBuilder shapeBuilder) override
-        {
-            FeaturePythonBuildersList[Reader.m_entityAttributes].push_back(shapeBuilder);
-        }
-
         void AddInsert(
             const Base::Vector3d& point,
             const Base::Vector3d& scale,
@@ -563,7 +424,6 @@ protected:
     private:
         std::map<CDxfRead::CommonEntityAttributes, std::list<GeometryBuilder>>& BuildersList;
         std::map<CDxfRead::CommonEntityAttributes, std::list<Block::Insert>>& InsertsList;
-        std::map<CDxfRead::CommonEntityAttributes, std::list<FeaturePythonBuilder>>& FeaturePythonBuildersList;
     };
 
 private:

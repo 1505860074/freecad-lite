@@ -44,8 +44,7 @@ class TestImportDXF(TestImportBase):
         self.addCleanup(parent.RemGroup, OPTIONS_GROUP)
         options = parent.GetGroup(OPTIONS_GROUP)
         options.SetInt("DxfImportMode", INDIVIDUAL_SHAPES)
-        # Layers are imported as Draft objects; disabled to keep these tests independent of Draft.
-        options.SetBool("dxfUseDraftVisGroups", False)
+        options.SetBool("dxfUseLayers", True)
         self.option_source = f"{OPTIONS_PARENT}/{OPTIONS_GROUP}"
 
     def test_read_lines(self):

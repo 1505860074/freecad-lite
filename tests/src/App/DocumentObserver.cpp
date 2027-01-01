@@ -10,7 +10,9 @@
 #include <App/DocumentObject.h>
 #include <App/DocumentObserver.h>
 #include <App/ElementNamingUtils.h>
+#include <App/Link.h>
 #include <Base/Interpreter.h>
+#include <Base/Placement.h>
 
 using namespace App;
 using namespace Data;
@@ -370,18 +372,20 @@ TEST_F(DISABLED_DocumentObserverTest, normalized)
     // Creating a Link Array with the App::Part object added to the document to test
     // SubObjectT::normalized() with the options argument set to
     // SubObjectT::NormalizeOption::ConvertIndex or set to other values
-    Base::Interpreter().runString("import Draft");
-    cmd = "_obj = Draft.make_ortho_array(App.ActiveDocument.";
-    cmd += partName;
-    cmd += ", v_x=FreeCAD.Vector(100.0, 0.0, 0.0), v_y=FreeCAD.Vector(0.0, 100.0, 0.0), "
-           "v_z=FreeCAD.Vector(0.0, 0.0, 100.0), n_x=2, n_y=2, n_z=1, use_link=True)";
-    Base::Interpreter().runString(cmd.c_str());
-    cmd = "_obj.Fuse = False";
-    Base::Interpreter().runString(cmd.c_str());
-    cmd = "Draft.autogroup(_obj)";
-    Base::Interpreter().runString(cmd.c_str());
-    Base::Interpreter().runString("App.ActiveDocument.recompute()");
-    auto lArr {_doc->getObject("Array")};
+    auto lArr {_doc->addObject<App::Link>("Array")};
+    lArr->setLink(-1, part);
+    lArr->ElementCount.setValue(4);
+    std::vector<Base::Placement> placements;
+    for (int x = 0; x < 2; ++x) {
+        for (int y = 0; y < 2; ++y) {
+            placements.emplace_back(
+                Base::Vector3d(100.0 * x, 100.0 * y, 0.0),
+                Base::Rotation()
+            );
+        }
+    }
+    lArr->PlacementList.setValue(placements);
+    _doc->recompute();
     auto lArrName {lArr->getNameInDocument()};
 
     // Adding the Link Array to the App::LinkGroup object to test SubObjectT::normalized() with the

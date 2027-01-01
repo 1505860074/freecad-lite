@@ -8,26 +8,6 @@ if(BUILD_GUI)
     add_subdirectory(Gui)
 endif(BUILD_GUI)
 
-#IF (BUILD_GUI)
-#    PYSIDE_WRAP_RC(
-#        RELATIVE Import_QRC_SRCS_REL
-#        ABSOLUTE Import_QRC_SRCS
-#        RESOURCESResources/Import.qrc
-#    )
-#ENDIF (BUILD_GUI)
-
-#ADD_CUSTOM_TARGET(ImportRC ALL
-#    DEPENDS ${Import_QRC_SRCS}
-#)
-
-
-#IF (BUILD_GUI)
-#    fc_target_copy_resource(ImportRC
-#        ${CMAKE_CURRENT_BINARY_DIR}
-#        ${CMAKE_BINARY_DIR}/Mod/Import
-#        Import_rc.py)
-#ENDIF (BUILD_GUI)
-
 SET(DXF_Plate
     DxfPlate/blocks10.rub
     DxfPlate/blocks112.rub
@@ -106,7 +86,6 @@ fc_target_copy_resource(ImportScripts
 INSTALL(
     FILES
         ${Import_Scripts}
-        #${Import_QRC_SRCS}
     DESTINATION
         Mod/Import
 )

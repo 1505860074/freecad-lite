@@ -65,14 +65,10 @@
 #include <App/Application.h>
 #include <App/Document.h>
 #include <App/DocumentObjectGroup.h>
-#include <App/DocumentObjectPy.h>
-#include <App/FeaturePythonPyImp.h>
 #include <Base/Console.h>
-#include <Base/Interpreter.h>
 #include <Base/Matrix.h>
 #include <Base/Parameter.h>
 #include <Base/Vector3D.h>
-#include <Base/PlacementPy.h>
 #include <Mod/Part/App/PartFeature.h>
 #include <Mod/Part/App/FeatureCompound.h>
 #include <Mod/Part/App/PrimitiveFeature.h>
@@ -337,16 +333,6 @@ TopoDS_Wire ImpExpDxfRead::BuildWireFromPolyline(std::list<VertexInfo>& vertices
     return wireBuilder.Wire();
 }
 
-Part::Feature* ImpExpDxfRead::createFlattenedPolylineFeature(const TopoDS_Wire& wire, const char* name)
-{
-    auto* p = document->addObject<Part::Feature>(document->getUniqueObjectName(name).c_str());
-    if (p) {
-        p->Shape.setValue(wire);
-        IncrementCreatedObjectCount();
-    }
-    return p;
-}
-
 Part::Compound* ImpExpDxfRead::createParametricPolylineCompound(const TopoDS_Wire& wire, const char* name)
 {
     auto* p = document->addObject<Part::Compound>(document->getUniqueObjectName(name).c_str());
@@ -376,16 +362,6 @@ Part::Compound* ImpExpDxfRead::createParametricPolylineCompound(const TopoDS_Wir
     }
     p->Links.setValues(segments);
     return p;
-}
-
-void ImpExpDxfRead::CreateFlattenedPolyline(const TopoDS_Wire& wire, const char* name)
-{
-    Part::Feature* p = createFlattenedPolylineFeature(wire, name);
-
-    // Perform the context-specific action of adding it to the collector
-    if (p) {
-        Collector->AddObject(p, name);
-    }
 }
 
 void ImpExpDxfRead::CreateParametricPolyline(const TopoDS_Wire& wire, const char* name)
@@ -439,7 +415,7 @@ ImpExpDxfRead::ImpExpDxfRead(const std::string& filepath, App::Document* pcDoc)
     : CDxfRead(filepath)
     , document(pcDoc)
 {
-    setOptionSource("User parameter:BaseApp/Preferences/Mod/Draft");
+    setOptionSource("User parameter:BaseApp/Preferences/Mod/Import");
     setOptions();
 }
 
@@ -490,11 +466,6 @@ bool ImpExpDxfRead::ReadEntitiesSection()
             return false;
         }
     }
-    if (m_preserveLayers) {
-        for (auto& layerEntry : Layers) {
-            ((Layer*)layerEntry.second)->FinishLayer();
-        }
-    }
     return true;
 }
 
@@ -536,24 +507,25 @@ void ImpExpDxfRead::setOptions()
     );
     m_stats.importSettings.clear();
 
-    m_preserveLayers = hGrp->GetBool("dxfUseDraftVisGroups", true);
+    m_preserveLayers = hGrp->GetBool("dxfUseLayers", true);
     m_stats.importSettings["Use layers"] = m_preserveLayers ? "Yes" : "No";
 
     m_preserveColors = hGrp->GetBool("dxfGetOriginalColors", true);
     m_stats.importSettings["Use colors from the DXF file"] = m_preserveColors ? "Yes" : "No";
 
-    // Read the new master import mode parameter, set the default.
+    // Read the master import mode parameter, set the default. Value 0 is a legacy
+    // import mode that falls back to EditablePrimitives.
     int mode = hGrp->GetInt("DxfImportMode", static_cast<int>(ImportMode::IndividualShapes));
+    if (mode == 0 || mode < 0) {
+        mode = static_cast<int>(ImportMode::EditablePrimitives);
+    }
+    else if (mode > static_cast<int>(ImportMode::FusedShapes)) {
+        mode = static_cast<int>(ImportMode::IndividualShapes);
+    }
     m_importMode = static_cast<ImportMode>(mode);
 
-    // TODO: joingeometry should give an intermediate between MergeShapes and SingleShapes which
-    // will merge shapes that happen to join end-to-end. As such it should be in the radio button
-    // set, except that the legacy importer can do joining either for sketches or for shapes. What
-    // this really means is there should be an "Import as sketch" checkbox, and only the
-    // MergeShapes, JoinShapes, and SingleShapes radio buttons should be allowed, i.e. Draft Objects
-    // would be ignored.
-    // Update: The "Join geometry" option is now a checkbox that is only enabled for the legacy
-    // importer. Whether the modern importer should support this is still up for debate.
+    // TODO: The "Join geometry" option is only enabled for the legacy importer. Whether the
+    // modern importer should support end-to-end joining of shapes is still open.
     bool joinGeometry = hGrp->GetBool("joingeometry", false);
     m_stats.importSettings["Join geometry"] = joinGeometry ? "Yes" : "No";
 
@@ -562,7 +534,7 @@ void ImpExpDxfRead::setOptions()
     m_stats.importSettings["Manual scaling factor"] = std::to_string(scaling);
 
     m_importAnnotations = hGrp->GetBool("dxftext", false);
-    m_stats.importSettings["Import texts and dimensions"] = m_importAnnotations ? "Yes" : "No";
+    m_stats.importSettings["Import dimensions"] = m_importAnnotations ? "Yes" : "No";
 
     m_importPoints = hGrp->GetBool("dxfImportPoints", true);
     m_stats.importSettings["Import points"] = m_importPoints ? "Yes" : "No";
@@ -756,12 +728,6 @@ void ImpExpDxfRead::ComposeParametricBlock(const std::string& blockName, std::se
                     newObject = p;
                     break;
                 }
-                case GeometryBuilder::PrimitiveType::PolylineFlattened: {
-                    // This creates a simple Part::Feature wrapping the wire, which is standard for
-                    // block children.
-                    newObject = createFlattenedPolylineFeature(TopoDS::Wire(builder.shape), "Polyline");
-                    break;
-                }
                 case GeometryBuilder::PrimitiveType::PolylineParametric: {
                     // This creates a Part::Compound containing line/arc segments.
                     newObject
@@ -928,8 +894,7 @@ bool ImpExpDxfRead::OnReadBlock(const std::string& name, int flags)
     BlockDefinitionCollector blockCollector(
         *this,
         temporaryBlock.GeometryBuilders,
-        temporaryBlock.Inserts,
-        temporaryBlock.FeaturePythonBuilders
+        temporaryBlock.Inserts
     );
     if (!ReadBlockContents()) {
         return false;  // Abort on parsing error
@@ -956,14 +921,13 @@ void ImpExpDxfRead::OnReadLine(const Base::Vector3d& start, const Base::Vector3d
 
     // CORRECTED: Set PrimitiveType conditionally based on m_importMode
     switch (m_importMode) {
-        case ImportMode::EditableDraft:
         case ImportMode::EditablePrimitives:
-            // For these modes, we want a specific Part primitive (Part::Line)
+            // We want a specific Part primitive (Part::Line)
             builder.type = GeometryBuilder::PrimitiveType::Line;
             break;
         case ImportMode::IndividualShapes:
         case ImportMode::FusedShapes:
-            // For these modes, we want a generic Part::Feature wrapping the TopoDS_Shape.
+            // We want a generic Part::Feature wrapping the TopoDS_Shape.
             // PrimitiveType::None will lead to a generic Part::Feature in AddGeometry.
             builder.type = GeometryBuilder::PrimitiveType::None;
             break;
@@ -982,7 +946,6 @@ void ImpExpDxfRead::OnReadPoint(const Base::Vector3d& start)
     GeometryBuilder builder(vertex);
 
     switch (m_importMode) {
-        case ImportMode::EditableDraft:
         case ImportMode::EditablePrimitives:
             builder.type = GeometryBuilder::PrimitiveType::Point;
             break;
@@ -1024,7 +987,6 @@ void ImpExpDxfRead::OnReadArc(
     GeometryBuilder builder(edge);  // Instantiate builder once
 
     switch (m_importMode) {
-        case ImportMode::EditableDraft:
         case ImportMode::EditablePrimitives:
             builder.type = GeometryBuilder::PrimitiveType::Arc;
             break;
@@ -1059,7 +1021,6 @@ void ImpExpDxfRead::OnReadCircle(const Base::Vector3d& start, const Base::Vector
     GeometryBuilder builder(edge);  // Instantiate builder once
 
     switch (m_importMode) {
-        case ImportMode::EditableDraft:
         case ImportMode::EditablePrimitives:
             builder.type = GeometryBuilder::PrimitiveType::Circle;
             break;
@@ -1186,7 +1147,6 @@ void ImpExpDxfRead::OnReadSpline(struct SplineData& sd)
             GeometryBuilder builder(edge);  // Instantiate builder once
 
             switch (m_importMode) {
-                case ImportMode::EditableDraft:
                 case ImportMode::EditablePrimitives:
                     builder.type = GeometryBuilder::PrimitiveType::Spline;
                     break;
@@ -1235,7 +1195,6 @@ void ImpExpDxfRead::OnReadEllipse(
     GeometryBuilder builder(edge);  // Pass the shape to the builder
 
     switch (m_importMode) {
-        case ImportMode::EditableDraft:
         case ImportMode::EditablePrimitives:
             // Tag this geometry so the collector knows to create a Part::Ellipse primitive
             builder.type = GeometryBuilder::PrimitiveType::Ellipse;
@@ -1252,65 +1211,19 @@ void ImpExpDxfRead::OnReadEllipse(
 }
 
 void ImpExpDxfRead::OnReadText(
-    const Base::Vector3d& point,
-    const double height,
-    const std::string& text,
-    const double rotation
+    const Base::Vector3d& /*point*/,
+    const double /*height*/,
+    const std::string& /*text*/,
+    const double /*rotation*/
 )
 {
-    // Note that our parameters do not contain all the information needed to properly orient the
-    // text. As a result the text will always appear on the XY plane.
     if (shouldSkipEntity() || !m_importAnnotations) {
         return;
     }
-
-    // Capture by value so the lambda can be stored in a block definition and called later
-    // when an INSERT references that block (with the INSERT's transform applied).
-    auto makeText = [this, rotation, point, text, height](
-                        const Base::Matrix4D& transform
-                    ) -> App::FeaturePython* {
-        PyObject* draftModule = getDraftModule();
-        if (draftModule != nullptr) {
-            Base::Matrix4D localTransform;
-            // rotation from dxf.cpp is in degrees for TEXT entities; convert to radians.
-            localTransform.rotZ(Base::toRadians(rotation));
-            localTransform.move(point);
-            PyObject* placement = new Base::PlacementPy(Base::Placement(transform * localTransform));
-            // Scale the text height by the INSERT's X-axis scale factor (norm of first column).
-            double xScale = Base::Vector3d(transform[0][0], transform[1][0], transform[2][0]).Length();
-            double scaledHeight = height * (xScale > 0.0 ? xScale : 1.0);
-            // Draft.make_text() uses App.activeDocument(), so temporarily activate the
-            // target document to ensure the object is created in the right place.
-            App::Document* prevActive = App::GetApplication().getActiveDocument();
-            if (prevActive != document) {
-                App::GetApplication().setActiveDocument(document);
-            }
-            // NOLINTNEXTLINE(readability/nolint)
-            // NOLINTNEXTLINE(cppcoreguidelines-pro-type-cstyle-cast)
-            auto builtText = dynamic_cast<App::FeaturePythonPyT<App::DocumentObjectPy>*>(
-                (
-                    Base::PyObjectBase*
-                )PyObject_CallMethod(draftModule, "make_text", "sOif", text.c_str(), placement, 0, scaledHeight)
-            );
-            Py_DECREF(placement);
-            if (prevActive != document) {
-                App::GetApplication().setActiveDocument(prevActive);
-            }
-            if (builtText != nullptr) {
-                auto* result = dynamic_cast<App::FeaturePython*>(builtText->getDocumentObjectPtr());
-                Py_DECREF(builtText);
-                return result;
-            }
-            // Draft.make_text() raised a Python exception; clear it so it does not
-            // propagate unexpectedly into unrelated code.
-            if (PyErr_Occurred()) {
-                PyErr_Print();
-                PyErr_Clear();
-            }
-        }
-        return nullptr;
-    };
-    Collector->AddObject((FeaturePythonBuilder)makeText);
+    if (!m_warnedTextSkipped) {
+        ImportObservation("DXF text entities are not supported and are skipped.\n");
+        m_warnedTextSkipped = true;
+    }
 }
 
 void ImpExpDxfRead::OnReadSolid(
@@ -1447,12 +1360,7 @@ void ImpExpDxfRead::OnReadPolyline(std::list<VertexInfo>& vertices, int flags)
         return;
     }
 
-    if (m_importMode == ImportMode::EditableDraft) {
-        GeometryBuilder builder(wire);
-        builder.type = GeometryBuilder::PrimitiveType::PolylineFlattened;
-        Collector->AddGeometry(builder);
-    }
-    else if (m_importMode == ImportMode::EditablePrimitives) {
+    if (m_importMode == ImportMode::EditablePrimitives) {
         GeometryBuilder builder(wire);
         builder.type = GeometryBuilder::PrimitiveType::PolylineParametric;
         Collector->AddGeometry(builder);
@@ -1496,11 +1404,6 @@ void ImpExpDxfRead::DrawingEntityCollector::AddGeometry(const GeometryBuilder& b
             newDocObj = createGenericShapeFeature(builder.shape, Reader.document, "Spline");
             break;
         }
-        case GeometryBuilder::PrimitiveType::PolylineFlattened: {
-            Reader.CreateFlattenedPolyline(TopoDS::Wire(builder.shape), "Polyline");
-            newDocObj = nullptr;  // Object handled by helper
-            break;
-        }
         case GeometryBuilder::PrimitiveType::PolylineParametric: {
             Reader.CreateParametricPolyline(TopoDS::Wire(builder.shape), "Polyline");
             newDocObj = nullptr;  // Object handled by helper
@@ -1517,151 +1420,8 @@ void ImpExpDxfRead::DrawingEntityCollector::AddGeometry(const GeometryBuilder& b
     if (newDocObj) {
         Reader.IncrementCreatedObjectCount();
         Reader._addOriginalLayerProperty(newDocObj);
-        Reader.MoveToLayer(newDocObj);
         Reader.ApplyGuiStyles(static_cast<Part::Feature*>(newDocObj));
     }
-}
-
-ImpExpDxfRead::Layer::Layer(
-    const std::string& name,
-    ColorIndex_t color,
-    std::string&& lineType,
-    PyObject* drawingLayer
-)
-    : CDxfRead::Layer(name, color, std::move(lineType))
-    , DraftLayerView(
-          drawingLayer == nullptr ? Py_None : PyObject_GetAttrString(drawingLayer, "ViewObject")
-      )
-    , GroupContents(
-          drawingLayer == nullptr ? nullptr
-                                  : dynamic_cast<App::PropertyLinkListHidden*>(
-                                        (((App::FeaturePythonPyT<App::DocumentObjectPy>*)drawingLayer)
-                                             ->getPropertyContainerPtr())
-                                            ->getDynamicPropertyByName("Group")
-                                    )
-      )
-{}
-ImpExpDxfRead::Layer::~Layer()
-{
-    Py_XDECREF(DraftLayerView);
-}
-
-void ImpExpDxfRead::Layer::FinishLayer() const
-{
-    if (GroupContents != nullptr) {
-        // We have to move the object to layer->DraftLayer
-        // The DraftLayer will have a Proxy attribute which has a addObject attribute which we
-        // call with (draftLayer, draftObject) Checking from python, the layer is a
-        // App::FeaturePython, and its Proxy is a draftobjects.layer.Layer
-        GroupContents->setValue(Contents);
-    }
-    if (DraftLayerView != Py_None && Hidden) {
-        // Hide the Hidden layers if possible (if GUI exists)
-        // We do this now rather than when the layer is created so all objects
-        // within the layers also become hidden.
-        PyObject_CallMethod(DraftLayerView, "hide", nullptr);
-    }
-}
-
-CDxfRead::Layer* ImpExpDxfRead::MakeLayer(const std::string& name, ColorIndex_t color, std::string&& lineType)
-{
-    if (m_preserveLayers) {
-        // Hidden layers are implemented in the wrapup code after the entire file has been read.
-        Base::Color appColor = ObjectColor(color);
-        PyObject* draftModule = nullptr;
-        PyObject* layer = nullptr;
-        draftModule = getDraftModule();
-        if (draftModule != nullptr) {
-            // After the colours, I also want to pass the draw_style, but there is an
-            // intervening line-width parameter. It is easier to just pass that parameter's
-            // default value than to do the handstands to pass a named parameter.
-            // TODO: Pass the appropriate draw_style (from "Solid" "Dashed" "Dotted" "DashDot")
-            // This needs an ObjectDrawStyleName analogous to ObjectColor but at the
-            // ImpExpDxfGui level.
-            layer =
-                // NOLINTNEXTLINE(readability/nolint)
-                // NOLINTNEXTLINE(cppcoreguidelines-pro-type-cstyle-cast)
-                (Base::PyObjectBase*)PyObject_CallMethod(
-                    draftModule,
-                    "make_layer",
-                    "s(fff)(fff)fs",
-                    name.c_str(),
-                    appColor.r,
-                    appColor.g,
-                    appColor.b,
-                    appColor.r,
-                    appColor.g,
-                    appColor.b,
-                    2.0,
-                    "Solid"
-                );
-        }
-        auto result = new Layer(name, color, std::move(lineType), layer);
-        if (result->DraftLayerView != Py_None) {
-            // Get the correct boolean value based on the user's preference.
-            PyObject* overrideValue = m_preserveColors ? Py_True : Py_False;
-            PyObject_SetAttrString(result->DraftLayerView, "OverrideLineColorChildren", overrideValue);
-            PyObject_SetAttrString(
-                result->DraftLayerView,
-                "OverrideShapeAppearanceChildren",
-                overrideValue
-            );
-        }
-
-        // We make our own layer class even if we could not make a layer. MoveToLayer will
-        // ignore such layers but we have to do this because it is not a polymorphic type so we
-        // can't tell what we pull out of m_entityAttributes.m_Layer.
-        return result;
-    }
-    return CDxfRead::MakeLayer(name, color, std::move(lineType));
-}
-void ImpExpDxfRead::MoveToLayer(App::DocumentObject* object) const
-{
-    if (m_preserveLayers) {
-        static_cast<Layer*>(m_entityAttributes.m_Layer)->Contents.push_back(object);
-    }
-    // TODO: else Hide the object if it is in a Hidden layer? That won't work because we've
-    // cleared out m_entityAttributes.m_Layer
-}
-
-
-std::string ImpExpDxfRead::Deformat(const char* text)
-{
-    // this function removes DXF formatting from texts
-    std::stringstream ss;
-    bool escape = false;      // turned on when finding an escape character
-    bool longescape = false;  // turned on for certain escape codes that expect additional chars
-    for (unsigned int i = 0; i < strlen(text); i++) {
-        char ch = text[i];
-        if (ch == '\\') {
-            escape = true;
-        }
-        else if (escape) {
-            if (longescape) {
-                if (ch == ';') {
-                    escape = false;
-                    longescape = false;
-                }
-            }
-            else if (
-                (ch == 'H') || (ch == 'h') || (ch == 'Q') || (ch == 'q') || (ch == 'W')
-                || (ch == 'w') || (ch == 'F') || (ch == 'f') || (ch == 'A') || (ch == 'a')
-                || (ch == 'C') || (ch == 'c') || (ch == 'T') || (ch == 't')
-            ) {
-                longescape = true;
-            }
-            else {
-                if ((ch == 'P') || (ch == 'p')) {
-                    ss << "\n";
-                }
-                escape = false;
-            }
-        }
-        else if ((ch != '{') && (ch != '}')) {
-            ss << ch;
-        }
-    }
-    return ss.str();
 }
 
 void ImpExpDxfRead::_addOriginalLayerProperty(App::DocumentObject* obj)
@@ -1687,14 +1447,12 @@ void ImpExpDxfRead::DrawingEntityCollector::AddObject(const TopoDS_Shape& shape,
         Reader.IncrementCreatedObjectCount();
         pcFeature->Shape.setValue(shape);
         Reader._addOriginalLayerProperty(pcFeature);
-        Reader.MoveToLayer(pcFeature);
         Reader.ApplyGuiStyles(pcFeature);
     }
 }
 
 void ImpExpDxfRead::DrawingEntityCollector::AddObject(App::DocumentObject* obj, const char* /*nameBase*/)
 {
-    Reader.MoveToLayer(obj);
     Reader._addOriginalLayerProperty(obj);
 
     // Safely apply styles by checking the object's actual type (only for objects not replaced
@@ -1707,17 +1465,6 @@ void ImpExpDxfRead::DrawingEntityCollector::AddObject(App::DocumentObject* obj, 
     }
     else if (auto link = dynamic_cast<App::Link*>(obj)) {
         Reader.ApplyGuiStyles(link);
-    }
-}
-
-void ImpExpDxfRead::DrawingEntityCollector::AddObject(FeaturePythonBuilder shapeBuilder)
-{
-    Reader.IncrementCreatedObjectCount();
-    App::FeaturePython* shape = shapeBuilder(Reader.OCSOrientationTransform);
-    if (shape != nullptr) {
-        Reader.MoveToLayer(shape);
-        Reader._addOriginalLayerProperty(shape);
-        Reader.ApplyGuiStyles(shape);
     }
 }
 
@@ -1740,7 +1487,7 @@ point3D gPntTopoint3D(gp_Pnt& p)
 ImpExpDxfWrite::ImpExpDxfWrite(std::string filepath)
     : CDxfWrite(filepath.c_str())
 {
-    setOptionSource("User parameter:BaseApp/Preferences/Mod/Draft");
+    setOptionSource("User parameter:BaseApp/Preferences/Mod/Import");
     setOptions();
 }
 
