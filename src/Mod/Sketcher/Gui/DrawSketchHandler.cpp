@@ -20,6 +20,8 @@
  ******************************************************************************/
 
 #include <algorithm>
+#include <Base/Parameter.h>
+#include <App/Application.h>
 #include <cmath>
 #include <iterator>
 #include <ranges>

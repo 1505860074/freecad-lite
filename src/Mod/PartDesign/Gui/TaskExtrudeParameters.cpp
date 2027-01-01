@@ -23,6 +23,7 @@
  ***************************************************************************/
 
 #include <QAction>
+#include <Base/Console.h>
 #include <QAbstractButton>
 #include <QSignalBlocker>
 

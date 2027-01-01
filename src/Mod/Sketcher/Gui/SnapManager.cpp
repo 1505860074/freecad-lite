@@ -20,6 +20,9 @@
  ******************************************************************************/
 
 #include <QApplication>
+#include <Base/Console.h>
+#include <Base/Parameter.h>
+#include <App/Application.h>
 
 #include <Base/Tools.h>
 #include <Mod/Sketcher/App/SketchObject.h>

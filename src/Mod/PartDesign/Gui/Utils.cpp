@@ -24,6 +24,7 @@
 
 
 #include <QMessageBox>
+#include <Base/Console.h>
 #include <gp_Pln.hxx>
 #include <Precision.hxx>
 

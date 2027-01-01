@@ -23,6 +23,7 @@
  ***************************************************************************/
 
 #include <QAction>
+#include <Base/Console.h>
 #include <QFontMetrics>
 #include <QListWidget>
 #include <QMessageBox>

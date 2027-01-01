@@ -8,6 +8,7 @@
 #include <src/App/InitApplication.h>
 #include "PartTestHelpers.h"
 #include "Mod/Part/App/TopoShapeCompoundPy.h"
+#include <Base/Reader.h>
 
 using namespace Part;
 using namespace PartTestHelpers;

@@ -24,6 +24,8 @@
 
 
 #include <cstring>
+#include <Base/Console.h>
+#include <Base/Parameter.h>
 #include <limits>
 #include <gp_Circ.hxx>
 #include <gp_Dir.hxx>

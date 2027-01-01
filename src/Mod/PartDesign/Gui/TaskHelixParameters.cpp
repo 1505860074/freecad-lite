@@ -25,6 +25,8 @@
 
 
 #include <App/Document.h>
+#include <Base/Parameter.h>
+#include <App/Application.h>
 #include <App/DocumentObject.h>
 #include <App/Origin.h>
 #include <Base/Console.h>

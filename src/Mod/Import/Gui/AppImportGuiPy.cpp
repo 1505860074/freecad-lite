@@ -20,6 +20,8 @@
  ******************************************************************************/
 
 #include "Base/TimeInfo.h"
+#include <Base/Parameter.h>
+#include <App/Application.h>
 #if defined(__MINGW32__)
 # define WNT  // avoid conflict with GUID
 #endif

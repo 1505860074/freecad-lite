@@ -20,6 +20,9 @@
  ******************************************************************************/
 
 #include <cstring>
+#include <Base/Console.h>
+#include <Base/Parameter.h>
+#include <App/Application.h>
 
 #include <QApplication>
 #include <QCheckBox>

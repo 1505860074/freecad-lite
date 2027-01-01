@@ -24,6 +24,7 @@
 
 
 #include <Mod/Part/App/FCBRepAlgoAPI_Cut.h>
+#include <Base/Console.h>
 #include <Mod/Part/App/FCBRepAlgoAPI_Fuse.h>
 #include <BRepBndLib.hxx>
 #include <BRepBuilderAPI_Sewing.hxx>

@@ -21,6 +21,7 @@
 
 
 #include <QAction>
+#include <Base/Console.h>
 #include <QMenu>
 #include <vector>
 #include <sstream>

@@ -20,6 +20,7 @@
  ******************************************************************************/
 
 #include <algorithm>
+#include <Base/Parameter.h>
 
 #include <BRepAdaptor_Curve.hxx>
 #include <BRepBuilderAPI_MakeVertex.hxx>

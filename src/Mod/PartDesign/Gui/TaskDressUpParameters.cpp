@@ -24,6 +24,7 @@
  ***************************************************************************/
 
 #include <string_view>
+#include <Base/Console.h>
 
 #include <QAction>
 #include <QListWidgetItem>

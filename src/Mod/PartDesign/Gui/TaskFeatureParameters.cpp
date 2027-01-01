@@ -23,6 +23,7 @@
  ***************************************************************************/
 
 #include <QApplication>
+#include <Base/Console.h>
 #include <QMessageBox>
 
 

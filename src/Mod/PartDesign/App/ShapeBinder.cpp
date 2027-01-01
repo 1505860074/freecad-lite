@@ -24,6 +24,8 @@
 
 
 #include <gp_Lin.hxx>
+#include <Base/Reader.h>
+#include <Base/Console.h>
 #include <gp_Pln.hxx>
 #include <BRep_Builder.hxx>
 #include <BRepBuilderAPI_MakeEdge.hxx>

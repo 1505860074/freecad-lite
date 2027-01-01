@@ -25,6 +25,8 @@
 
 
 #include <QListIterator>
+#include <Base/Parameter.h>
+#include <App/Application.h>
 #include <QListWidgetItem>
 #include <QTimer>
 

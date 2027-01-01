@@ -20,6 +20,8 @@
  ******************************************************************************/
 
 #include <boost/bind/bind.hpp>
+#include <Base/Parameter.h>
+#include <App/Application.h>
 #include <boost/core/ignore_unused.hpp>
 #include <Inventor/SbBox3f.h>
 #include <Inventor/SbLine.h>

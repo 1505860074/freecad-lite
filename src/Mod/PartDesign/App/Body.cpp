@@ -24,6 +24,7 @@
 
 
 #include <App/Document.h>
+#include <Base/Console.h>
 #include <App/GeoFeature.h>
 #include <App/VarSet.h>
 #include <App/Origin.h>
@@ -518,8 +519,8 @@ void Body::onChanged(const App::Property* prop)
                 for (auto it : features) {
                     auto feature = dynamic_cast<Part::Feature*>(it);
                     if (feature) {
-                        if (feature->ShapeMaterial.getValue().getUUID()
-                            != ShapeMaterial.getValue().getUUID()) {
+                        if (feature->ShapeMaterial.getValue().uuid
+                            != ShapeMaterial.getValue().uuid) {
                             feature->ShapeMaterial.setValue(ShapeMaterial.getValue());
                         }
                     }

@@ -24,6 +24,7 @@
 
 
 #include <Inventor/actions/SoGetBoundingBoxAction.h>
+#include <App/Application.h>
 #include <QMenu>
 
 #include <App/Document.h>

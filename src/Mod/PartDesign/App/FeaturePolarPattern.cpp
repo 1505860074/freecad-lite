@@ -23,6 +23,7 @@
  ******************************************************************************/
 
 #include <limits>
+#include <Base/Reader.h>
 
 #include <TopoDS.hxx>
 #include <TopoDS_Face.hxx>

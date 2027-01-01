@@ -20,6 +20,7 @@
  ******************************************************************************/
 
 #include <FCConfig.h>
+#include <Base/Console.h>
 
 #include <QPainter>
 #include <QRegularExpression>

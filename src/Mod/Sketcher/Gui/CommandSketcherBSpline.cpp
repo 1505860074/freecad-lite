@@ -20,6 +20,7 @@
  ******************************************************************************/
 
 #include <Inventor/SbString.h>
+#include <Base/Parameter.h>
 #include <QApplication>
 
 #include <App/Application.h>

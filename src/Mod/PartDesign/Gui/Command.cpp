@@ -24,6 +24,8 @@
 
 
 #include <BRep_Tool.hxx>
+#include <Base/Console.h>
+#include <App/Application.h>
 #include <BRepAdaptor_Surface.hxx>
 #include <GeomLib_IsPlanarSurface.hxx>
 #include <QMessageBox>

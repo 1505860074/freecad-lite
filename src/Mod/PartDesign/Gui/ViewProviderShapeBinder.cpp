@@ -24,6 +24,9 @@
 
 
 #include <QApplication>
+#include <Base/Console.h>
+#include <Base/Parameter.h>
+#include <App/Application.h>
 #include <QMenu>
 #include <QMessageBox>
 #include <TopExp.hxx>

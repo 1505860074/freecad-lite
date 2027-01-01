@@ -23,6 +23,7 @@
  ***************************************************************************/
 
 #include <format>
+#include <App/Application.h>
 #include <limits>
 
 #include <QGridLayout>

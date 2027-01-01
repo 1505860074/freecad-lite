@@ -20,6 +20,7 @@
  ******************************************************************************/
 
 #include <QMessageBox>
+#include <Base/Parameter.h>
 #include <QPainter>
 #include <QPixmap>
 #include <QStyledItemDelegate>

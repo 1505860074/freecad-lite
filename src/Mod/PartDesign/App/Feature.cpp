@@ -24,6 +24,8 @@
 
 
 #include <BRep_Tool.hxx>
+#include <Base/Parameter.h>
+#include <App/Application.h>
 #include <BRepBuilderAPI_MakeFace.hxx>
 #include <BRepCheck_Solid.hxx>
 #include <BRepCheck_Status.hxx>
@@ -296,7 +298,7 @@ void Feature::onChanged(const App::Property* prop)
         else if (prop == &ShapeMaterial) {
             auto body = Body::findBodyOf(this);
             if (body) {
-                if (body->ShapeMaterial.getValue().getUUID() != ShapeMaterial.getValue().getUUID()) {
+                if (body->ShapeMaterial.getValue().uuid != ShapeMaterial.getValue().uuid) {
                     body->ShapeMaterial.setValue(ShapeMaterial.getValue());
                 }
             }

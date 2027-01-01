@@ -22,6 +22,9 @@
 
 /// Qt Include Files
 #include <Inventor/sensors/SoSensor.h>
+#include <Base/Console.h>
+#include <Base/Parameter.h>
+#include <App/Application.h>
 #include <QApplication>
 #include <QDialog>
 #include <QString>

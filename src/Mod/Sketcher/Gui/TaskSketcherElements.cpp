@@ -20,6 +20,7 @@
  ******************************************************************************/
 
 #include <QContextMenuEvent>
+#include <Base/Parameter.h>
 #include <QImage>
 #include <QLineEdit>
 #include <QMenu>

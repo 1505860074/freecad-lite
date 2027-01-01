@@ -20,6 +20,7 @@
  ******************************************************************************/
 
 #include <boost/core/ignore_unused.hpp>
+#include <Base/Parameter.h>
 #include <algorithm>
 #include <cmath>
 #include <algorithm>

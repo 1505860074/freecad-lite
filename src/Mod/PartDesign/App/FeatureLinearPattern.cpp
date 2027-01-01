@@ -23,6 +23,7 @@
  ******************************************************************************/
 
 #include <limits>
+#include <Base/Reader.h>
 #include <algorithm>
 
 #include <BRepAdaptor_Curve.hxx>

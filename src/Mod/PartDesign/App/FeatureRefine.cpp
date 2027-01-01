@@ -22,6 +22,7 @@
  ***************************************************************************/
 
 #include <Standard_Failure.hxx>
+#include <Base/Console.h>
 
 #include <App/Application.h>
 #include <App/FeaturePythonPyImp.h>

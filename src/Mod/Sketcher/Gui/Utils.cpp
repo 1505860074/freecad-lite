@@ -20,6 +20,8 @@
  ******************************************************************************/
 
 #include <QCursor>
+#include <Base/Parameter.h>
+#include <App/Application.h>
 #include <QLocale>
 #include <QRegularExpression>
 

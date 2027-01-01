@@ -24,6 +24,7 @@
 
 
 #include <App/Document.h>
+#include <App/Application.h>
 #include <Gui/Application.h>
 #include <Gui/Command.h>
 #include <Gui/Control.h>

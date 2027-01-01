@@ -20,6 +20,8 @@
  ******************************************************************************/
 
 #include <QString>
+#include <Base/Parameter.h>
+#include <App/Application.h>
 
 
 #include <Gui/Application.h>

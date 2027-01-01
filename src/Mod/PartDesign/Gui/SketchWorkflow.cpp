@@ -23,6 +23,8 @@
  ***************************************************************************/
 
 #include <TopoDS.hxx>
+#include <Base/Console.h>
+#include <App/Application.h>
 #include <TopoDS_Face.hxx>
 #include <boost/signals2.hpp>
 #include <map>

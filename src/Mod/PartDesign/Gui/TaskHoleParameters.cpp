@@ -24,6 +24,7 @@
 
 
 #include <BRep_Tool.hxx>
+#include <App/Application.h>
 #include <BRepAdaptor_Curve.hxx>
 #include <TopoDS.hxx>
 

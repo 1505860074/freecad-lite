@@ -21,6 +21,7 @@
  ******************************************************************************/
 
 #include <algorithm>
+#include <Base/Parameter.h>
 #include <cmath>
 #include <exception>
 #include <limits>

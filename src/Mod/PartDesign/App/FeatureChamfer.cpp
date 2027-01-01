@@ -23,6 +23,7 @@
  ***************************************************************************/
 
 #include <limits>
+#include <Base/Console.h>
 
 #include <BRepAlgo.hxx>
 #include <BRepFilletAPI_MakeChamfer.hxx>

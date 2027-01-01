@@ -24,6 +24,7 @@
 
 
 #include <QAction>
+#include <Base/Console.h>
 #include <QListWidget>
 #include <QMessageBox>
 #include <QStandardItemModel>

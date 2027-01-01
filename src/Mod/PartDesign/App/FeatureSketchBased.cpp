@@ -23,6 +23,7 @@
  ***************************************************************************/
 
 #include <algorithm>
+#include <Base/Console.h>
 #include <cmath>
 #include <numbers>
 #include <optional>

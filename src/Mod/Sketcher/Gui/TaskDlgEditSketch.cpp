@@ -21,6 +21,8 @@
 
 
 #include <Gui/Command.h>
+#include <Base/Parameter.h>
+#include <App/Application.h>
 
 #include "TaskDlgEditSketch.h"
 #include "ViewProviderSketch.h"

@@ -20,6 +20,7 @@
  ******************************************************************************/
 
 #include <QContextMenuEvent>
+#include <Base/Parameter.h>
 #include <QMenu>
 #include <QPainter>
 #include <QPixmapCache>

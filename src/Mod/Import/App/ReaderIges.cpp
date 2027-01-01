@@ -21,6 +21,7 @@
 
 
 #include <IGESControl_Controller.hxx>
+#include <Base/Parameter.h>
 #include <IGESCAFControl_Reader.hxx>
 #include <IGESData_GlobalSection.hxx>
 #include <IGESData_IGESModel.hxx>

@@ -25,6 +25,7 @@
 
 
 #include <BRepOffsetAPI_DraftAngle.hxx>
+#include <Base/Reader.h>
 #include <BRepBuilderAPI_MakeEdge.hxx>
 #include <TopTools_IndexedMapOfShape.hxx>
 #include <TopExp.hxx>

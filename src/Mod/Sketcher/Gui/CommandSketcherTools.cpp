@@ -20,6 +20,7 @@
  ******************************************************************************/
 
 #include <FCConfig.h>
+#include <Base/Parameter.h>
 
 #include <memory>
 

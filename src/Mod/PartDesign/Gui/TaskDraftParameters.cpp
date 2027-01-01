@@ -25,6 +25,7 @@
 
 
 #include <QAction>
+#include <Base/Console.h>
 #include <QKeyEvent>
 #include <QListWidget>
 #include <QMessageBox>

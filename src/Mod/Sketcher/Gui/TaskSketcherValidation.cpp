@@ -20,6 +20,7 @@
  ******************************************************************************/
 
 #include <Precision.hxx>
+#include <App/Application.h>
 #include <QDoubleValidator>
 #include <QLocale>
 #include <QMessageBox>

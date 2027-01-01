@@ -24,6 +24,8 @@
 
 
 #include <Mod/Part/App/FCBRepAlgoAPI_Common.h>
+#include <Base/Reader.h>
+#include <Base/Console.h>
 #include <Mod/Part/App/FCBRepAlgoAPI_Cut.h>
 #include <Mod/Part/App/FCBRepAlgoAPI_Fuse.h>
 #include <Standard_Failure.hxx>

@@ -20,6 +20,8 @@
  ******************************************************************************/
 
 #include <QAction>
+#include <Base/Parameter.h>
+#include <App/Application.h>
 #include <QMenu>
 #include <QCheckBox>
 

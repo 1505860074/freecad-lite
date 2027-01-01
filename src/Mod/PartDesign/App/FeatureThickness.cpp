@@ -23,6 +23,7 @@
  ***************************************************************************/
 
 #include <cmath>
+#include <Base/Console.h>
 #include <map>
 #include <string>
 #include <vector>

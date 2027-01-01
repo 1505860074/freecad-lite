@@ -23,6 +23,7 @@
  ***************************************************************************/
 
 #include <limits>
+#include <Base/Reader.h>
 #include <BRepAdaptor_Surface.hxx>
 #include <Mod/Part/App/FCBRepAlgoAPI_Common.h>
 #include <Mod/Part/App/FCBRepAlgoAPI_Cut.h>

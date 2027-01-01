@@ -20,6 +20,8 @@
  ******************************************************************************/
 
 #include <array>
+#include <Base/Console.h>
+#include <Base/Parameter.h>
 #include <limits>
 #include <cmath>
 #include <cstring>

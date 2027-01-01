@@ -24,6 +24,8 @@
 
 
 #include <Inventor/actions/SoGetBoundingBoxAction.h>
+#include <Base/Parameter.h>
+#include <App/Application.h>
 #include <Inventor/details/SoFaceDetail.h>
 #include <Inventor/details/SoLineDetail.h>
 #include <Inventor/details/SoPointDetail.h>

@@ -20,6 +20,7 @@
  ******************************************************************************/
 
 #include "PreCompiled.h"
+#include <Base/Console.h>
 #ifndef _PreComp_
 # include <QComboBox>
 # include <QLineEdit>

@@ -20,6 +20,9 @@
  ******************************************************************************/
 
 #include <algorithm>
+#include <Base/Console.h>
+#include <Base/Parameter.h>
+#include <App/Application.h>
 #include <array>
 #include <cmath>
 #include <functional>

@@ -21,6 +21,9 @@
 
 
 #include <boost/core/ignore_unused.hpp>
+#include <Base/Console.h>
+#include <Base/Parameter.h>
+#include <App/Application.h>
 #include <QMessageBox>
 #include <QTimer>
 #include <QMenu>

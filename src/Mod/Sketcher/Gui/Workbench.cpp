@@ -21,6 +21,8 @@
 
 
 #include "Utils.h"
+#include <Base/Parameter.h>
+#include <App/Application.h>
 #include "Workbench.h"
 #include <Base/Console.h>
 #include <Gui/Application.h>

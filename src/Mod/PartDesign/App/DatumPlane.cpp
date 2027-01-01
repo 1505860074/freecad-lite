@@ -25,6 +25,7 @@
 
 
 #include <BRepBuilderAPI_MakeFace.hxx>
+#include <Base/Reader.h>
 #include <gp_Pln.hxx>
 #include <gp_Pnt.hxx>
 
