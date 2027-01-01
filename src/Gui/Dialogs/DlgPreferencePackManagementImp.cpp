@@ -27,7 +27,6 @@
 #include "Dialogs/DlgPreferencePackManagementImp.h"
 #include "ui_DlgPreferencePackManagement.h"
 #include "Application.h"
-#include "Command.h"
 #include "PreferencePackManager.h"
 
 
@@ -44,17 +43,6 @@ DlgPreferencePackManagementImp::DlgPreferencePackManagementImp(QWidget* parent)
     , ui(new Ui_DlgPreferencePackManagement)
 {
     ui->setupUi(this);
-    if (Application::Instance->commandManager().getCommandByName("Std_AddonMgr")) {
-        connect(
-            ui->pushButtonOpenAddonManager,
-            &QPushButton::clicked,
-            this,
-            &DlgPreferencePackManagementImp::showAddonManager
-        );
-    }
-    else {
-        ui->pushButtonOpenAddonManager->setDisabled(true);
-    }
     connect(
         this,
         &DlgPreferencePackManagementImp::packVisibilityChanged,
@@ -67,8 +55,7 @@ DlgPreferencePackManagementImp::DlgPreferencePackManagementImp(QWidget* parent)
 void DlgPreferencePackManagementImp::updateTree()
 {
     // Separate out user-saved packs from installed packs: we can remove individual user-saved
-    // packs, but can only disable individual installed packs (though we can completely uninstall
-    // the pack's containing Addon by redirecting to the Addon Manager).
+    // packs, but can only disable individual installed packs.
     auto savedPreferencePacksDirectory
         = Application::Instance->prefPackManager()->getSavedPreferencePacksPath();
     auto modDirectories = Application::Instance->prefPackManager()->modPaths();
@@ -176,9 +163,9 @@ void DlgPreferencePackManagementImp::addTreeNode(
                 else {
                     button->setIcon(iconIsInvisible);
                 }
-                button->setToolTip(tr("Toggles the visibility of the addon preference pack '%1' "
-                                      "(use the Addon Manager to remove permanently)")
-                                       .arg(item->text(0)));
+                button->setToolTip(
+                    tr("Toggles the visibility of the addon preference pack '%1'").arg(item->text(0))
+                );
                 connect(button, &QPushButton::clicked, [this, name, item]() {
                     this->hideInstalledPack(name, item->text(0).toStdString());
                 });
@@ -217,20 +204,6 @@ void DlgPreferencePackManagementImp::hideInstalledPack(
 {
     Application::Instance->prefPackManager()->toggleVisibility(addonName, prefPackName);
     Q_EMIT packVisibilityChanged();
-}
-
-void DlgPreferencePackManagementImp::showAddonManager()
-{
-    // Configure the view to show all preference packs (installed and uninstalled)
-    auto pref = App::GetApplication().GetParameterGroupByPath(
-        "User parameter:BaseApp/Preferences/Addons"
-    );
-    pref->SetInt("PackageTypeSelection", 3);
-    pref->SetInt("StatusSelection", 0);
-
-    CommandManager& rMgr = Application::Instance->commandManager();
-    rMgr.runCommandByName("Std_AddonMgr");
-    close();
 }
 
 DlgPreferencePackManagementImp::~DlgPreferencePackManagementImp() = default;

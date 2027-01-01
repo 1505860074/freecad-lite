@@ -50,8 +50,8 @@ class SelectionFilterPy;
  *
  *  Example strings are:
  *  "SELECT Part::Feature SUBELEMENT Edge",
- *  "SELECT Robot::RobotObject",
- *  "SELECT Robot::RobotObject COUNT 1..5"
+ *  "SELECT Part::Feature",
+ *  "SELECT Part::Feature COUNT 1..5"
  */
 class GuiExport SelectionFilter
 {

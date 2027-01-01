@@ -712,7 +712,7 @@ namespace
  *
  * Scripted objects all report the same TypeId - App::FeaturePython and
  * friends - so the type alone does not distinguish an Assembly joint from a
- * Draft wire. The Proxy's class is what actually identifies them.
+ * scripted wire. The Proxy's class is what actually identifies them.
  */
 QString proxyClassName(const App::DocumentObject* obj)
 {

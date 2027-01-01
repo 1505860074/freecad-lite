@@ -95,7 +95,7 @@ void ViewProviderDocumentObjectGroup::setupContextMenu(QMenu* menu, QObject* rec
 
     App::DocumentObject* obj = this->getObject();
 
-    // This action is only for plain "Std::Group" objects, not for derived types like "Draft::Layer".
+    // This action is only for plain "Std::Group" objects, not for derived group types.
     // We check the TypeId to ensure we don't add this menu to other group-like objects.
     if (obj->getTypeId() == App::DocumentObjectGroup::getClassTypeId()) {
         auto* group = static_cast<App::DocumentObjectGroup*>(obj);

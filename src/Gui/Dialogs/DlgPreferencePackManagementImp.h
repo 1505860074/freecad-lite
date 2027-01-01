@@ -64,7 +64,6 @@ protected Q_SLOTS:
     void deleteUserPack(const std::string& prefPackName);
     void hideBuiltInPack(const std::string& prefPackName);
     void hideInstalledPack(const std::string& addonName, const std::string& prefPackName);
-    void showAddonManager();
 
 private:
     enum class TreeWidgetType

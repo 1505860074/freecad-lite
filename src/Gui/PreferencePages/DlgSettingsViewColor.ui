@@ -472,7 +472,7 @@
            </sizepolicy>
           </property>
           <property name="toolTip">
-           <string>Color bar label text color (e.g. in Mesh and FEM)</string>
+           <string>Color bar label text color (e.g. in Mesh)</string>
           </property>
           <property name="color" stdset="0">
            <color>
@@ -499,7 +499,7 @@
         <item row="1" column="1">
          <widget class="Gui::PrefSpinBox" name="CbLabelTextSize">
           <property name="toolTip">
-           <string>Color bar label text size (e.g. in Mesh and FEM)</string>
+           <string>Color bar label text size (e.g. in Mesh)</string>
           </property>
           <property name="alignment">
            <set>Qt::AlignLeading|Qt::AlignLeft|Qt::AlignVCenter</set>

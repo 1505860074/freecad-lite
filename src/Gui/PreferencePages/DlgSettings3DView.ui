@@ -488,7 +488,7 @@ bounding box size of the 3D object that is currently displayed.</string>
            </size>
           </property>
           <property name="toolTip">
-           <string>Size of vertices in the Sketcher, TechDraw and other workbenches</string>
+           <string>Size of vertices in the Sketcher and other workbenches</string>
           </property>
          </widget>
         </item>

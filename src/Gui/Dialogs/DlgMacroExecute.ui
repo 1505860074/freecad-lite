@@ -298,19 +298,6 @@
          </property>
         </spacer>
        </item>
-       <item>
-        <widget class="QPushButton" name="addonsButton">
-         <property name="enabled">
-          <bool>true</bool>
-         </property>
-         <property name="toolTip">
-          <string>Opens the Addon Manager to download macros created by the community</string>
-         </property>
-         <property name="text">
-          <string>Download</string>
-         </property>
-        </widget>
-       </item>
       </layout>
      </item>
     </layout>
@@ -382,7 +369,6 @@
   <tabstop>renameButton</tabstop>
   <tabstop>duplicateButton</tabstop>
   <tabstop>toolbarButton</tabstop>
-  <tabstop>addonsButton</tabstop>
   <tabstop>fileChooser</tabstop>
   <tabstop>folderButton</tabstop>
  </tabstops>
