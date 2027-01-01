@@ -15,6 +15,7 @@
 
 #include <QApplication>
 #include <QComboBox>
+#include <QCoreApplication>
 #include <QDoubleSpinBox>
 #include <QFormLayout>
 #include <QHBoxLayout>
@@ -276,6 +277,8 @@ void appendRegionLoops(
 
 class HoleLayoutWidget: public QWidget
 {
+    Q_DECLARE_TR_FUNCTIONS(HoleLayoutWidget)
+
 public:
     explicit HoleLayoutWidget(const Sketcher::HoleLayoutParams& params, QWidget* parent = nullptr)
         : QWidget(parent)
@@ -824,6 +827,105 @@ private:
         redrawSketchView(sketchgui);
     }
 
+    QString localizedHoleError(const QString& error) const
+    {
+        if (error == QStringLiteral("Minimum size must be greater than zero.")) {
+            return tr("Minimum size must be greater than zero.");
+        }
+        if (error == QStringLiteral("Maximum span must be greater than or equal to the minimum size.")) {
+            return tr("Maximum span must be greater than or equal to the minimum size.");
+        }
+        if (error == QStringLiteral("Border distance cannot be negative.")) {
+            return tr("Border distance cannot be negative.");
+        }
+        if (error == QStringLiteral("Minimum hole spacing cannot be negative.")) {
+            return tr("Minimum hole spacing cannot be negative.");
+        }
+        if (error
+            == QStringLiteral(
+                "Corner radius range is invalid (maximum must be >= minimum and both >= 0).")) {
+            return tr("Corner radius range is invalid (maximum must be >= minimum and both >= 0).");
+        }
+        if (error
+            == QStringLiteral(
+                "Slot pattern requires a positive corner radius range (slot width is 2 x radius).")) {
+            return tr(
+                "Slot pattern requires a positive corner radius range (slot width is 2 x radius).");
+        }
+        if (error
+            == QStringLiteral(
+                "Corner radius minimum is too large for the selected pattern and maximum span.")) {
+            return tr(
+                "Corner radius minimum is too large for the selected pattern and maximum span.");
+        }
+        if (error == QStringLiteral("Select at least one closed planar region.")) {
+            return tr("Select at least one closed planar region.");
+        }
+        if (error == QStringLiteral("The sketch has no closed planar regions.")) {
+            return tr("The sketch has no closed planar regions.");
+        }
+        if (error == QStringLiteral("Invalid region selection.")) {
+            return tr("Invalid region selection.");
+        }
+        if (error == QStringLiteral("Unexpected error while computing holes.")) {
+            return tr("Unexpected error while computing holes.");
+        }
+        return tr("Hole generation failed: %1")
+            .arg(QCoreApplication::translate("HoleLayout", error.toUtf8().constData()));
+    }
+
+    QString localizedHoleSummary(
+        const Sketcher::HoleLayoutResult& result,
+        std::size_t selectedCount
+    ) const
+    {
+        if (result.holeCount == 0) {
+            return tr("No holes generated: no selected region can fit the minimum hole size.");
+        }
+        int usedRegions = static_cast<int>(selectedCount) - result.skippedRegionCount;
+        if (usedRegions < 0) {
+            usedRegions = 0;
+        }
+        QString text = tr("Generated %1 hole(s) in %2 region(s).")
+                           .arg(result.holeCount)
+                           .arg(usedRegions);
+        if (result.skippedRegionCount > 0) {
+            text += QStringLiteral(" ");
+            text += tr("Skipped %1 region(s) that could not fit the minimum hole size.")
+                        .arg(result.skippedRegionCount);
+        }
+        if (result.skippedPocketCount > 0) {
+            text += QStringLiteral(" ");
+            text += tr("Skipped %1 narrow sub-region(s).").arg(result.skippedPocketCount);
+        }
+        return text;
+    }
+
+    QString localizedRegionMessage(const Sketcher::HoleLayoutRegionResult& region) const
+    {
+        if (region.skipped) {
+            if (region.message == "Region skipped: degenerate boundary.") {
+                return tr("Region skipped: degenerate boundary.");
+            }
+            if (region.message == "Region skipped: empty area.") {
+                return tr("Region skipped: empty area.");
+            }
+            if (region.message == "Region skipped: no hole of the requested minimum size fits.") {
+                return tr("Region skipped: no hole of the requested minimum size fits.");
+            }
+            return tr("Region skipped.");
+        }
+        if (region.skippedPockets > 0) {
+            return tr("Generated %1 hole(s); %2 narrow sub-region(s) skipped.")
+                .arg(region.holeCount)
+                .arg(region.skippedPockets);
+        }
+        if (region.holeCount > 0) {
+            return tr("Generated %1 hole(s).").arg(region.holeCount);
+        }
+        return tr("Region skipped.");
+    }
+
     void refreshPreview()
     {
         if (closing) {
@@ -878,27 +980,27 @@ private:
         if (widget) {
             if (!currentResult.ok) {
                 widget->setStatus(
-                    QString::fromStdString(currentResult.error),
+                    localizedHoleError(QString::fromStdString(currentResult.error)),
                     QStringLiteral("#c0392b")
                 );
                 widget->setOkEnabled(false);
             }
             else if (currentResult.holeCount == 0) {
-                QString text = QString::fromStdString(currentResult.summary);
+                QString text = localizedHoleSummary(currentResult, selectedRegions.size());
                 for (std::size_t i = 0; i < currentResult.regions.size(); ++i) {
                     const auto& rr = currentResult.regions[i];
                     if (rr.skipped) {
                         text += QStringLiteral("\n")
                             + tr("Selected region %1: %2")
                                   .arg(static_cast<int>(i) + 1)
-                                  .arg(QString::fromStdString(rr.message));
+                                  .arg(localizedRegionMessage(rr));
                     }
                 }
                 widget->setStatus(text, QStringLiteral("#b26a00"));
                 widget->setOkEnabled(false);
             }
             else {
-                QString text = QString::fromStdString(currentResult.summary);
+                QString text = localizedHoleSummary(currentResult, selectedRegions.size());
                 bool hasSkipped = currentResult.skippedRegionCount > 0
                     || currentResult.skippedPocketCount > 0;
                 for (std::size_t i = 0; i < currentResult.regions.size(); ++i) {
@@ -907,7 +1009,7 @@ private:
                         text += QStringLiteral("\n")
                             + tr("Selected region %1: %2")
                                   .arg(static_cast<int>(i) + 1)
-                                  .arg(QString::fromStdString(rr.message));
+                                  .arg(localizedRegionMessage(rr));
                     }
                 }
                 widget->setStatus(

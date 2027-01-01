@@ -2207,6 +2207,10 @@ Specify another directory.</source>
       <source>Delete saved preference pack?</source>
       <translation>删除已保存的偏好设置包？</translation>
     </message>
+    <message>
+      <source>Toggles the visibility of the addon preference pack '%1'</source>
+      <translation>切换附加组件偏好设置包“%1”的可见性</translation>
+    </message>
   </context>
   <context>
     <name>Gui::Dialog::DlgPreferences</name>
@@ -2881,6 +2885,10 @@ Set to 0 to redraw as fast as the graphics driver allows.</source>
     <message>
       <source/>
       <translation>关于</translation>
+    </message>
+    <message>
+      <source>Size of vertices in the Sketcher and other workbenches</source>
+      <translation>草图和其他工作台顶点大小</translation>
     </message>
   </context>
   <context>
@@ -4272,6 +4280,10 @@ Zoom step of '1' means a factor of 7.5 for every zoom step.</source>
       <source>Custom</source>
       <translation>自定义</translation>
     </message>
+    <message>
+      <source>Rotations in 3D use the center of the selected object or face. When the selection is cleared, the last selection center is kept until another selection is made; before any selection the selected rotation mode is used</source>
+      <translation>【FreeCAD Lite 新增】3D 旋转使用所选对象或面的中心。清除选择后，会保留上一次的选择中心，直到重新进行选择；在尚未进行任何选择时，使用所选旋转模式。</translation>
+    </message>
   </context>
   <context>
     <name>Gui::Dialog::DlgSettingsPythonConsole</name>
@@ -4605,6 +4617,14 @@ A larger value makes it easier to select elements, but may prevent selection of 
       <location filename="../PreferencePages/DlgSettingsViewColor.cpp" line="152"/>
       <source>End</source>
       <translation>结束</translation>
+    </message>
+    <message>
+      <source>Color bar label text color (e.g. in Mesh)</source>
+      <translation>颜色条标签文本颜色（例如在网格中）</translation>
+    </message>
+    <message>
+      <source>Color bar label text size (e.g. in Mesh)</source>
+      <translation>颜色条标签文本大小（例如在网格中）</translation>
     </message>
   </context>
   <context>
@@ -6226,6 +6246,10 @@ Save the document now?</source>
       <location filename="../MainWindow.cpp" line="3049"/>
       <source>Safe Mode</source>
       <translation>安全模式</translation>
+    </message>
+    <message>
+      <source>Paste</source>
+      <translation>粘贴</translation>
     </message>
   </context>
   <context>
@@ -9190,6 +9214,14 @@ the current copy will be lost.
       <source>All Files</source>
       <translation>所有文件</translation>
     </message>
+    <message>
+      <source>Saving document...</source>
+      <translation>正在保存文档...</translation>
+    </message>
+    <message>
+      <source>Saving</source>
+      <translation>正在保存</translation>
+    </message>
   </context>
   <context>
     <name>SelectionFilter</name>
@@ -10241,6 +10273,10 @@ Save the document now?</source>
       <location filename="../TreeParams.cpp" line="1704"/>
       <source>Displays an eye icon in front of the tree view items, showing the items visibility status. When clicked the visibility is toggled</source>
       <translation>在树状图项目前显示眼睛图标，指示项目的可见性状态。点击时切换可见性</translation>
+    </message>
+    <message>
+      <source>Automatically expands the tree to the object and sets it as the active entity when a face, edge or vertex is selected in a 3D view. Restores the previous expansion state when the selection is cleared.</source>
+      <translation>【FreeCAD Lite 新增】在 3D 视图中选择面、边或顶点时，自动在模型树中展开对应对象并将其设为活动实体。清除选择后恢复之前的展开状态。</translation>
     </message>
   </context>
   <context>
@@ -12266,6 +12302,10 @@ the region are non-opaque.</source>
       <location filename="../PreferencePages/DlgSettingsUI.cpp" line="124"/>
       <source>No style sheet</source>
       <translation>无样式表</translation>
+    </message>
+    <message>
+      <source>Automatically hide overlaid dock panels when in non 3D view (e.g. Spreadsheet)</source>
+      <translation>在非 3D 视图（例如电子表格）中自动隐藏叠加的停靠面板</translation>
     </message>
   </context>
   <context>
@@ -15118,6 +15158,60 @@ treated as shortcut key sequence 'F, F'.</source>
       <location filename="../propertyeditor/PropertyItem.cpp" line="4933"/>
       <source>Map</source>
       <translation>贴图</translation>
+    </message>
+  </context>
+  <context>
+    <name>Gui::AutoTransformDialog</name>
+    <message>
+      <source>Transform</source>
+      <translation>变换</translation>
+    </message>
+    <message>
+      <source>Drag the gizmo or enter an incremental move. Inputs reset after each move. Esc closes the panel and keeps changes.</source>
+      <translation>【FreeCAD Lite 新增】拖动操控器或输入增量位移。每次移动后输入框会归零。按 Esc 关闭面板并保留更改。</translation>
+    </message>
+    <message>
+      <source>Incremental translation</source>
+      <translation>增量平移</translation>
+    </message>
+    <message>
+      <source>Incremental rotation</source>
+      <translation>增量旋转</translation>
+    </message>
+    <message>
+      <source>%1 object(s) selected</source>
+      <translation>已选中 %1 个对象</translation>
+    </message>
+  </context>
+  <context>
+    <name>DocumentClipboard</name>
+    <message>
+      <source>Invalid paste target or object</source>
+      <translation>粘贴目标或对象无效。</translation>
+    </message>
+    <message>
+      <source>Target '%1' is not a Part container</source>
+      <translation>目标“%1”不是零件容器。</translation>
+    </message>
+    <message>
+      <source>Target '%1' cannot contain '%2' in the current part/assembly model</source>
+      <translation>在当前零件/装配模型下，目标“%1”不能包含“%2”。</translation>
+    </message>
+    <message>
+      <source>Failed to add '%1' to '%2'</source>
+      <translation>无法将“%1”添加到“%2”。</translation>
+    </message>
+    <message>
+      <source>No active Part was found; pasted solid entity at the document root.</source>
+      <translation>未找到活动零件；已将粘贴的实体放在文档根目录。</translation>
+    </message>
+    <message>
+      <source>No active Assembly was found; pasted independent Part at the document root.</source>
+      <translation>未找到活动装配体；已将粘贴的独立零件放在文档根目录。</translation>
+    </message>
+    <message>
+      <source>No active Assembly was found; pasted assembly at the document root.</source>
+      <translation>未找到活动装配体；已将粘贴的装配体放在文档根目录。</translation>
     </message>
   </context>
 </TS>

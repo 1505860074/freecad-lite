@@ -17,10 +17,12 @@
 #include <set>
 #include <string_view>
 
+#include <QCoreApplication>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QJsonParseError>
+#include <QString>
 
 #include <App/Application.h>
 #include <App/Document.h>
@@ -332,23 +334,46 @@ std::vector<App::DocumentObject*> computeImportedRoots(
 bool addToContainer(App::DocumentObject* container, App::DocumentObject* child, std::string& message)
 {
     if (!container || !child) {
-        message = "Invalid paste target or object";
+        message = QCoreApplication::translate(
+                      "DocumentClipboard",
+                      "Invalid paste target or object"
+        )
+                      .toStdString();
         return false;
     }
     auto* part = dynamic_cast<App::Part*>(container);
     if (!part) {
-        message = std::string("Target '") + container->getFullName() + "' is not a Part container";
+        message = QCoreApplication::translate(
+                      "DocumentClipboard",
+                      "Target '%1' is not a Part container"
+        )
+                      .arg(QString::fromStdString(container->getFullName()))
+                      .toStdString();
         return false;
     }
     if (!part->allowObject(child)) {
-        message = std::string("Target '") + container->getFullName() + "' cannot contain '"
-            + child->getFullName() + "' in the current part/assembly model";
+        message = QCoreApplication::translate(
+                      "DocumentClipboard",
+                      "Target '%1' cannot contain '%2' in the current part/assembly model"
+        )
+                      .arg(
+                          QString::fromStdString(container->getFullName()),
+                          QString::fromStdString(child->getFullName())
+                      )
+                      .toStdString();
         return false;
     }
     const auto added = part->addObject(child);
     if (added.empty()) {
-        message = std::string("Failed to add '") + child->getFullName() + "' to '"
-            + container->getFullName() + "'";
+        message = QCoreApplication::translate(
+                      "DocumentClipboard",
+                      "Failed to add '%1' to '%2'"
+        )
+                      .arg(
+                          QString::fromStdString(child->getFullName()),
+                          QString::fromStdString(container->getFullName())
+                      )
+                      .toStdString();
         return false;
     }
     return true;
@@ -632,7 +657,11 @@ bool applyPaste(
                 else {
                     setPlacement(root, sourceWorld);
                     warnings.emplace_back(
-                        "No active Part was found; pasted solid entity at the document root."
+                        QCoreApplication::translate(
+                            "DocumentClipboard",
+                            "No active Part was found; pasted solid entity at the document root."
+                        )
+                            .toStdString()
                     );
                 }
                 break;
@@ -650,7 +679,11 @@ bool applyPaste(
                 else {
                     setPlacement(root, sourceWorld);
                     warnings.emplace_back(
-                        "No active Assembly was found; pasted independent Part at the document root."
+                        QCoreApplication::translate(
+                            "DocumentClipboard",
+                            "No active Assembly was found; pasted independent Part at the document root."
+                        )
+                            .toStdString()
                     );
                 }
                 break;
@@ -673,7 +706,11 @@ bool applyPaste(
                         setPlacement(root, sourceWorld);
                     }
                     warnings.emplace_back(
-                        "No active Assembly was found; pasted assembly at the document root."
+                        QCoreApplication::translate(
+                            "DocumentClipboard",
+                            "No active Assembly was found; pasted assembly at the document root."
+                        )
+                            .toStdString()
                     );
                 }
                 break;

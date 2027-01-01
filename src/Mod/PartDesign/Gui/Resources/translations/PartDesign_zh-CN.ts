@@ -129,6 +129,26 @@ so that self intersection is avoided.</source>
       <source>The distance by which the reference profile is shifted outwards, normalized by the module.</source>
       <translation>参考轮廓向外偏移的距离，以模数归一化。</translation>
     </message>
+    <message>
+      <source>Inferred chamfer form of the restored face: Equal distance, Two distances, Distance and Angle or Multi-side</source>
+      <translation>【FreeCAD Lite 新增】推断出的还原面倒角形式：等距、双距离、距离和角度或多边。</translation>
+    </message>
+    <message>
+      <source>Inferred size along the reference side face of the first restored chamfer face</source>
+      <translation>【FreeCAD Lite 新增】第一个还原倒角面沿参考侧面的推断尺寸。</translation>
+    </message>
+    <message>
+      <source>Inferred second size (or equivalent second size) of the first restored chamfer face</source>
+      <translation>【FreeCAD Lite 新增】第一个还原倒角面的推断第二尺寸（或等效第二尺寸）。</translation>
+    </message>
+    <message>
+      <source>Inferred angle between the chamfer face and the reference side face</source>
+      <translation>【FreeCAD Lite 新增】倒角面与参考侧面之间的推断角度。</translation>
+    </message>
+    <message>
+      <source>Per-face chamfer detection results</source>
+      <translation>【FreeCAD Lite 新增】各面的倒角检测结果。</translation>
+    </message>
   </context>
   <context>
     <name>CmdPartDesignAdditiveHelix</name>
@@ -4113,6 +4133,22 @@ Although you will be able to migrate any moment later with 'Part Design -&gt; Mi
       <source>Edit Defeaturing</source>
       <translation>编辑消除特征</translation>
     </message>
+    <message>
+      <source>Select faces from a single body or part</source>
+      <translation>请从同一个实体或零件中选择面。</translation>
+    </message>
+    <message>
+      <source>Unchamfer works only on faces</source>
+      <translation>复原倒角仅支持面。</translation>
+    </message>
+    <message>
+      <source>Unchamfer failed</source>
+      <translation>复原倒角失败</translation>
+    </message>
+    <message>
+      <source>Could not create a Body for the selected object.</source>
+      <translation>无法为所选对象创建实体。</translation>
+    </message>
   </context>
   <context>
     <name>SprocketParameter</name>
@@ -5521,6 +5557,34 @@ Intersecting sketch entities or multiple faces in a sketch are not allowed.</sou
       <source>Defeaturing did not produce a single solid</source>
       <translation>消除特征未能生成单个实体</translation>
     </message>
+    <message>
+      <source>Unchamfer works only on faces</source>
+      <translation>复原倒角仅支持面。</translation>
+    </message>
+    <message>
+      <source>Selected face does not belong to the base shape</source>
+      <translation>所选面不属于基础形状。</translation>
+    </message>
+    <message>
+      <source>Unchamfer failed: result is null</source>
+      <translation>复原倒角失败：结果为空。</translation>
+    </message>
+    <message>
+      <source>Unchamfer failed: result shape is invalid</source>
+      <translation>复原倒角失败：结果形状无效。</translation>
+    </message>
+    <message>
+      <source>Unchamfer did not produce a single solid</source>
+      <translation>复原倒角未生成单个实体。</translation>
+    </message>
+    <message>
+      <source>Unchamfer failed: the selected faces did not change the shape</source>
+      <translation>复原倒角失败：所选面未改变形状。</translation>
+    </message>
+    <message>
+      <source>Unchamfer failed: OCC kernel error</source>
+      <translation>复原倒角失败：OCC 内核错误。</translation>
+    </message>
   </context>
   <context>
     <name>PartDesign_InvoluteGear</name>
@@ -5962,7 +6026,7 @@ Adjust the parameters and try again.</source>
     <message>
       <location filename="../../Command.cpp" line="2202"/>
       <source>Restores a chamfered edge or corner from the selected chamfer face(s)</source>
-      <translation>根据选定的倒角面恢复被倒角的棱边或顶点</translation>
+      <translation>【FreeCAD Lite 新增】根据选定的倒角面恢复被倒角的棱边或顶点。</translation>
     </message>
   </context>
   <context>
@@ -5983,7 +6047,7 @@ Adjust the parameters and try again.</source>
     <message>
       <location filename="../../TaskUnchamferParameters.ui" line="20"/>
       <source>Toggles selection mode</source>
-      <translation>切换选择模式</translation>
+      <translation>【FreeCAD Lite 新增】切换选择模式。</translation>
     </message>
     <message>
       <location filename="../../TaskUnchamferParameters.ui" line="23"/>
@@ -5993,7 +6057,7 @@ Adjust the parameters and try again.</source>
     <message>
       <location filename="../../TaskUnchamferParameters.ui" line="33"/>
       <source>Select an item in the 3D view to highlight it</source>
-      <translation>在 3D 视图中选择条目以高亮显示</translation>
+      <translation>【FreeCAD Lite 新增】在 3D 视图中选择条目以高亮显示。</translation>
     </message>
     <message>
       <location filename="../../TaskUnchamferParameters.ui" line="45"/>
@@ -6008,7 +6072,7 @@ Adjust the parameters and try again.</source>
     <message>
       <location filename="../../TaskUnchamferParameters.cpp" line="102"/>
       <source>Select one or more chamfer faces.</source>
-      <translation>请选择一个或多个倒角面。</translation>
+      <translation>【FreeCAD Lite 新增】请选择一个或多个倒角面。</translation>
     </message>
     <message>
       <location filename="../../TaskUnchamferParameters.cpp" line="105"/>
@@ -6024,6 +6088,132 @@ Adjust the parameters and try again.</source>
       <location filename="../../TaskUnchamferParameters.cpp" line="144"/>
       <source>Empty unchamfer created</source>
       <translation>已创建空的复原倒角特征</translation>
+    </message>
+    <message>
+      <source>Unknown</source>
+      <translation>未知</translation>
+    </message>
+    <message>
+      <source>Equal distance</source>
+      <translation>等距</translation>
+    </message>
+    <message>
+      <source>Two distances</source>
+      <translation>双距离</translation>
+    </message>
+    <message>
+      <source>Distance and Angle</source>
+      <translation>距离和角度</translation>
+    </message>
+    <message>
+      <source>Multi-side</source>
+      <translation>多边</translation>
+    </message>
+    <message>
+      <source>Mixed</source>
+      <translation>混合</translation>
+    </message>
+    <message>
+      <source>Face %1: %2</source>
+      <translation>面 %1：%2</translation>
+    </message>
+    <message>
+      <source>Equal distance, Size=%1 mm, Angle=%2 deg</source>
+      <translation>等距，尺寸=%1 毫米，角度=%2 度</translation>
+    </message>
+    <message>
+      <source>Two distances, Size=%1 mm, Size2=%2 mm, Angle=%3 deg</source>
+      <translation>双距离，尺寸=%1 毫米，第二尺寸=%2 毫米，角度=%3 度</translation>
+    </message>
+    <message>
+      <source>Distance and Angle, Size=%1 mm, Size2=%2 mm, Angle=%3 deg</source>
+      <translation>距离和角度，尺寸=%1 毫米，第二尺寸=%2 毫米，角度=%3 度</translation>
+    </message>
+    <message>
+      <source>Multi-side (%1 sides)</source>
+      <translation>多边（%1 边）</translation>
+    </message>
+  </context>
+  <context>
+    <name>FeatureTransfer</name>
+    <message>
+      <source>No target Body</source>
+      <translation>没有目标实体。</translation>
+    </message>
+    <message>
+      <source>The target Body has no Origin</source>
+      <translation>目标实体没有原点。</translation>
+    </message>
+    <message>
+      <source>Could not resolve origin reference '%1' in target Body</source>
+      <translation>无法在目标实体中解析原点引用“%1”。</translation>
+    </message>
+    <message>
+      <source>Target Body has no document</source>
+      <translation>目标实体没有所属文档。</translation>
+    </message>
+    <message>
+      <source>Could not create transformed origin datum for '%1'</source>
+      <translation>无法为“%1”创建变换后的原点基准。</translation>
+    </message>
+    <message>
+      <source>No objects to move or no target Body</source>
+      <translation>没有要移动的对象或没有目标实体。</translation>
+    </message>
+    <message>
+      <source>Source and target Bodies must belong to the same document</source>
+      <translation>源实体和目标实体必须属于同一个文档。</translation>
+    </message>
+    <message>
+      <source>All objects must belong to the same document as the target Body</source>
+      <translation>所有对象必须与目标实体属于同一个文档。</translation>
+    </message>
+    <message>
+      <source>Object is not allowed in a PartDesign Body</source>
+      <translation>该对象不允许放入 PartDesign 实体。</translation>
+    </message>
+    <message>
+      <source>All objects must belong to the source Body</source>
+      <translation>所有对象必须属于源实体。</translation>
+    </message>
+    <message>
+      <source>Unexpected error while moving objects into the target Body</source>
+      <translation>将对象移动到目标实体时发生意外错误。</translation>
+    </message>
+  </context>
+  <context>
+    <name>PartDesign::Unchamfer</name>
+    <message>
+      <source>Unchamfer works only on faces</source>
+      <translation>复原倒角仅支持面。</translation>
+    </message>
+    <message>
+      <source>Selected face does not belong to the base shape</source>
+      <translation>所选面不属于基础形状。</translation>
+    </message>
+    <message>
+      <source>Unchamfer failed: result is null</source>
+      <translation>复原倒角失败：结果为空。</translation>
+    </message>
+    <message>
+      <source>Unchamfer failed: result shape is invalid</source>
+      <translation>复原倒角失败：结果形状无效。</translation>
+    </message>
+    <message>
+      <source>Unchamfer did not produce a single solid</source>
+      <translation>复原倒角未生成单个实体。</translation>
+    </message>
+    <message>
+      <source>Unchamfer failed: the selected faces did not change the shape</source>
+      <translation>复原倒角失败：所选面未改变形状。</translation>
+    </message>
+    <message>
+      <source>Unchamfer failed: OCC kernel error</source>
+      <translation>复原倒角失败：OCC 内核错误。</translation>
+    </message>
+    <message>
+      <source>Face %1 is not a recognized chamfer face</source>
+      <translation>面 %1 不是可识别的倒角面。</translation>
     </message>
   </context>
 </TS>

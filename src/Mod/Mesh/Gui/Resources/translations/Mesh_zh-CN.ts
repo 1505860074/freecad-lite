@@ -1361,6 +1361,118 @@
 is used when writing a file in AMF format</source>
       <translation>此参数指示采用 AMF 格式写文件时，是否使用 ZIP 压缩</translation>
     </message>
+    <message>
+      <source>Import</source>
+      <translation>导入</translation>
+    </message>
+    <message>
+      <source>Automatically convert imported STL meshes into a refined solid and create a PartDesign Body with the solid as BaseFeature. The original mesh is kept hidden.</source>
+      <translation>【FreeCAD Lite 新增】自动将导入的 STL 网格转换为精修实体，并创建以该实体为 BaseFeature 的 PartDesign Body。原始网格会保持隐藏。</translation>
+    </message>
+    <message>
+      <source>Convert STL meshes to solids</source>
+      <translation>将 STL 网格转换为实体</translation>
+    </message>
+    <message>
+      <source>Sewing tolerance used when rebuilding the solid from the STL triangles. Larger values merge nearby vertices; smaller values preserve details.</source>
+      <translation>【FreeCAD Lite 新增】从 STL 三角面重建实体时使用的缝合公差。数值越大越容易合并邻近顶点，数值越小越能保留细节。</translation>
+    </message>
+    <message>
+      <source>Sewing tolerance</source>
+      <translation>缝合公差</translation>
+    </message>
+    <message>
+      <source>Sewing tolerance used when converting an STL mesh to a solid, in millimeters</source>
+      <translation>【FreeCAD Lite 新增】将 STL 网格转换为实体时使用的缝合公差，单位为毫米。</translation>
+    </message>
+    <message>
+      <source>Meshes with more triangles than this trigger automatic decimation before conversion. If decimation is disabled they are imported as meshes only, because automatic solid conversion can take a very long time and freeze the interface.</source>
+      <translation>【FreeCAD Lite 新增】三角面数量超过此值的网格会在转换前自动降面。如果禁用自动降面，这些网格只会作为网格对象导入，因为自动转实体可能耗时很长并导致界面卡死。</translation>
+    </message>
+    <message>
+      <source>Max triangles for auto-convert</source>
+      <translation>自动转实体三角面上限</translation>
+    </message>
+    <message>
+      <source>Maximum triangle count for automatic STL-to-solid conversion. Set a larger value to convert more complex meshes without decimation.</source>
+      <translation>【FreeCAD Lite 新增】自动将 STL 转为实体时允许的最大三角面数量。数值越大，可在不降面的情况下转换更复杂的网格。</translation>
+    </message>
+    <message>
+      <source>When an STL mesh has more triangles than the auto-convert limit, decimate a working copy to the target triangle count and convert that copy to a solid. The original imported mesh is kept hidden.</source>
+      <translation>【FreeCAD Lite 新增】当 STL 网格的三角面数量超过自动转实体上限时，先对工作副本降面到目标三角面数，再将该副本转换为实体。导入的原始网格会保持隐藏。</translation>
+    </message>
+    <message>
+      <source>Decimate oversized meshes before auto-convert</source>
+      <translation>自动转实体前对超大网格降面</translation>
+    </message>
+    <message>
+      <source>Target triangle count for the decimated mesh used to build the solid. Lower values convert faster.</source>
+      <translation>【FreeCAD Lite 新增】用于构建实体的降面后网格的目标三角面数量。数值越小转换越快。</translation>
+    </message>
+    <message>
+      <source>Decimation target triangles</source>
+      <translation>降面目标三角面数</translation>
+    </message>
+    <message>
+      <source>Triangle count that oversized meshes are decimated to before automatic solid conversion. Lower values convert faster but lose more detail.</source>
+      <translation>【FreeCAD Lite 新增】超大网格在自动转为实体前降面到的三角面数量。数值越小转换越快，但细节损失越多。</translation>
+    </message>
+    <message>
+      <source>Maximum angle step used to tessellate curved surfaces such as fillets and holes</source>
+      <translation>【FreeCAD Lite 新增】细分圆角、孔等曲面时使用的最大角度步长。</translation>
+    </message>
+    <message>
+      <source>Angular deflection</source>
+      <translation>角度偏差</translation>
+    </message>
+    <message>
+      <source>Angular deflection for curved faces in degrees. Larger values create fewer triangles.</source>
+      <translation>【FreeCAD Lite 新增】曲面的最大角度偏差，单位为度。数值越大，生成的三角面越少。</translation>
+    </message>
+    <message>
+      <source>Maximum triangle count allowed for one exported object</source>
+      <translation>【FreeCAD Lite 新增】单个导出对象允许的最大三角面数量。</translation>
+    </message>
+    <message>
+      <source>Maximum triangles</source>
+      <translation>最大三角面数</translation>
+    </message>
+    <message>
+      <source>Tessellation is automatically coarsened or export is rejected when this limit is exceeded</source>
+      <translation>【FreeCAD Lite 新增】超过此限制时会自动降低细分精度，或按严格模式拒绝导出。</translation>
+    </message>
+    <message>
+      <source>Minimum allowed triangle area; smaller facets indicate over-tessellation</source>
+      <translation>【FreeCAD Lite 新增】允许的最小三角面面积；面片过小通常表示细分过度。</translation>
+    </message>
+    <message>
+      <source>Minimum facet area</source>
+      <translation>最小面片面积</translation>
+    </message>
+    <message>
+      <source>Minimum triangle area in square millimeters. Set to 0 to disable this check.</source>
+      <translation>【FreeCAD Lite 新增】最小三角面面积，单位为平方毫米。设为 0 可禁用此检查。</translation>
+    </message>
+    <message>
+      <source>Minimum allowed triangle edge length; tiny edges indicate over-tessellation or slivers</source>
+      <translation>【FreeCAD Lite 新增】允许的最小三角面边长；边过短通常表示细分过度或存在狭长碎片。</translation>
+    </message>
+    <message>
+      <source>Minimum facet edge</source>
+      <translation>最小面片边长</translation>
+    </message>
+    <message>
+      <source>Minimum triangle edge length in millimeters. Set to 0 to disable this check.</source>
+      <translation>【FreeCAD Lite 新增】最小三角面边长，单位为毫米。设为 0 可禁用此检查。</translation>
+    </message>
+    <message>
+      <source>If enabled, export fails with an error when the mesh cannot satisfy the facet limits. Disable to only print a warning.</source>
+      <translation>【FreeCAD Lite 新增】启用后，如果网格无法满足面片限制，导出将报错失败；禁用时只输出警告。</translation>
+    </message>
+    <message>
+      <source>Reject exports that violate quality limits</source>
+      <translation>拒绝违反质量限制的导出</translation>
+    </message>
   </context>
   <context>
     <name>MeshGui::DlgSettingsMeshView</name>

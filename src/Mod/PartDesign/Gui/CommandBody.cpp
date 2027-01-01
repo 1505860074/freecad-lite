@@ -24,6 +24,7 @@
 
 
 #include <QApplication>
+#include <QCoreApplication>
 #include <QInputDialog>
 #include <QMessageBox>
 #include <TopExp_Explorer.hxx>
@@ -826,6 +827,42 @@ bool CmdPartDesignDuplicateSelection::isActive()
 // PartDesign_MoveFeature
 //===========================================================================
 
+namespace
+{
+
+QString localizedFeatureTransferError(const QString& error)
+{
+    const QString originRefPrefix = QStringLiteral("Could not resolve origin reference '");
+    const QString originRefSuffix = QStringLiteral("' in target Body");
+    if (error.startsWith(originRefPrefix) && error.endsWith(originRefSuffix)) {
+        const QString role = error.mid(
+            originRefPrefix.size(),
+            error.size() - originRefPrefix.size() - originRefSuffix.size()
+        );
+        return QCoreApplication::translate(
+                   "FeatureTransfer",
+                   "Could not resolve origin reference '%1' in target Body"
+        )
+            .arg(role);
+    }
+    const QString datumPrefix = QStringLiteral("Could not create transformed origin datum for '");
+    const QString quote = QStringLiteral("'");
+    if (error.startsWith(datumPrefix) && error.endsWith(quote)) {
+        const QString role = error.mid(
+            datumPrefix.size(),
+            error.size() - datumPrefix.size() - quote.size()
+        );
+        return QCoreApplication::translate(
+                   "FeatureTransfer",
+                   "Could not create transformed origin datum for '%1'"
+        )
+            .arg(role);
+    }
+    return QCoreApplication::translate("FeatureTransfer", error.toUtf8().constData());
+}
+
+}  // namespace
+
 DEF_STD_CMD_A(CmdPartDesignMoveFeature)
 
 CmdPartDesignMoveFeature::CmdPartDesignMoveFeature()
@@ -946,7 +983,7 @@ void CmdPartDesignMoveFeature::activated(int iMsg)
         QMessageBox::warning(
             Gui::getMainWindow(),
             QObject::tr("Features cannot be moved"),
-            QString::fromStdString(error)
+            localizedFeatureTransferError(QString::fromStdString(error))
         );
         return;
     }

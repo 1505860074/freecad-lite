@@ -3317,6 +3317,14 @@ Check one or more edge entities first.</source>
       <source>Object per document in sub-directory</source>
       <translation>子目录中的每个文件一个物体</translation>
     </message>
+    <message>
+      <source>Create PartDesign Bodies</source>
+      <translation>创建 PartDesign 实体</translation>
+    </message>
+    <message>
+      <source>Create a PartDesign Body for every imported shape, keeping the original shape as a hidden BaseFeature. Applies when Use LinkGroup is disabled.</source>
+      <translation>【FreeCAD Lite 新增】为每个导入的形状创建一个 PartDesign 实体，并将原始形状保留为隐藏的 BaseFeature。仅在禁用“使用 LinkGroup”时生效。</translation>
+    </message>
   </context>
   <context>
     <name>PartGui::DlgPartCylinder</name>
