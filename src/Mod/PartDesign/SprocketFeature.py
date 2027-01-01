@@ -56,7 +56,7 @@ def makeSprocket(name):
 
 class CommandSprocket:
     """
-    the Fem Sprocket command definition
+    the PartDesign Sprocket command definition
     """
 
     def GetResources(self):

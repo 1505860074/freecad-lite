@@ -89,8 +89,8 @@ namespace App {
 
         /// The primary directory used to store per-user application data. This is the parent
         /// directory of all installed addons, per-user configuration files, etc. Developers looking
-        /// for a place to put per-user data should begin here. Common subdirectories include "Mod",
-        /// "Macros", "Materials" and many others that don't begin with the letter "M". This is
+        /// for a place to put per-user data should begin here. Common subdirectories include "Mod"
+        /// and "Macros". This is
         /// typically a versioned directory, though users may choose to use a single path for
         /// multiple versions of the software.
         const std::filesystem::path& getUserAppDataDir() const;

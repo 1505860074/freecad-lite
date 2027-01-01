@@ -28,8 +28,6 @@ def is3DObject(obj):
     TempoVis is made only for objects in 3d view, so all objects that don't pass this check are ignored by TempoVis.
     """
 
-    # See "Gui Problem Sketcher and TechDraw" https://forum.freecad.org/viewtopic.php?f=3&t=22797
-
     # observation: all viewproviders have transform node, then a switch node. If that switch node contains something, the object has something in 3d view.
     try:
         from pivy import coin

@@ -481,10 +481,10 @@ private Q_SLOTS:
         QTest::newRow("filename-return-update") << true << false << false;
     }
 
-    /// Covers child-focus and modal-dialog handling related to the TechDraw template crash:
+    /// Covers child-focus and modal-dialog handling related to a template-file crash:
     /// https://github.com/FreeCAD/FreeCAD/issues/6583
     /// https://forum.freecad.org/viewtopic.php?p=579530#p579530
-    /// Also related to the points-editor dialog crash:
+    /// Also related to a points-editor dialog crash:
     /// https://forum.freecad.org/viewtopic.php?t=66992 Uses a file editor to exercise shared focus
     /// handling; it does not reproduce those workbench dialogs.
     void compoundEditorLifecycle()
@@ -600,7 +600,7 @@ private Q_SLOTS:
 
     /// Regression test for https://github.com/FreeCAD/FreeCAD/issues/23726.
     /// Also related to the Pad length crash: https://github.com/FreeCAD/FreeCAD/issues/30820.
-    /// Forces editor deletion during FocusOut without reproducing the CAM recompute itself.
+    /// Forces editor deletion during FocusOut without reproducing the original crash's recompute.
     void editorCanCloseDuringFocusOut()
     {
         TestDocument fixture;

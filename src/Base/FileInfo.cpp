@@ -595,9 +595,8 @@ std::optional<std::string> FileInfo::safeArchiveEntryPath(const std::string& ent
     std::string normalized = entryName;
     std::ranges::replace(normalized, '\\', '/');
 
-    // Leading separators are stripped rather than rejected: the FEM code this was written to
-    // address starts *every* path with a slash. They have to go before fs::path sees the
-    // name.
+    // Leading separators are stripped rather than rejected: legacy callers start *every* path
+    // with a slash. They have to go before fs::path sees the name.
     normalized.erase(0, normalized.find_first_not_of('/'));
 
     fs::path result;

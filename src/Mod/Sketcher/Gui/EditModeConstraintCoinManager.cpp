@@ -2151,7 +2151,6 @@ QString EditModeConstraintCoinManager::getPresentationString(
      *  - the schema being used has a clear base unit in the first place.
      *
      * Remove unit string if expected unit string matches actual unit string
-     * Example code from: Mod/TechDraw/App/DrawViewDimension.cpp:372
      *
      * Hide the default length unit
      */
