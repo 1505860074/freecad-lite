@@ -79,7 +79,7 @@ on:
         type: string
         required: false
       spellingIgnore:
-        default: ./.git*,*.po,*.ts,*.svg,./src/3rdParty,./src/Base/swig*,./src/Mod/Robot/App/kdl_cp,./src/Mod/Import/App/SCL*,./src/Doc/FreeCAD.uml,./build/
+        default: ./.git*,*.po,*.ts,*.svg,./src/3rdParty,./src/Base/swig*,./src/Mod/Import/App/SCL*,./build/
         type: string
         required: false
       codespellFailSilent:

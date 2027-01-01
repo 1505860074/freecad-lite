@@ -12,49 +12,17 @@
 - changed-files:
   - any-glob-to-any-file:  ['.github/**/*']
 
-"Mod: Addon Manager":
-- changed-files:
-  - any-glob-to-any-file:  ['src/Mod/AddonManager/**/*']
-
-"Mod: Materials":
-- changed-files:
-  - any-glob-to-any-file:  ['src/Mod/Material/**/*']
-
 "Mod: Measurement":
 - changed-files:
   - any-glob-to-any-file:  ['src/Mod/Measure/**/*']
-
-"Mod: BIM":
-- changed-files:
-  - any-glob-to-any-file:  ['src/Mod/BIM/**/*']
 
 "Mod: Assembly":
 - changed-files:
   - any-glob-to-any-file:  ['src/Mod/Assembly/**/*']
 
-"Mod: Draft":
-- changed-files:
-  - any-glob-to-any-file:  ['src/Mod/Draft/**/*']
-
-"Mod: FEM":
-- changed-files:
-  - any-glob-to-any-file:  ['src/Mod/Fem/**/*']
-
-"Mod: Inspection":
-- changed-files:
-  - any-glob-to-any-file:  ['src/Mod/Inspection/**/*']
-
 "Mod: Mesh":
 - changed-files:
   - any-glob-to-any-file: ['src/Mod/Mesh/**/*']
-
-"Mod: MeshPart":
-- changed-files:
-  - any-glob-to-any-file:  ['src/Mod/MeshPart/**/*']
-
-"Mod: OpenSCAD":
-- changed-files:
-  - any-glob-to-any-file:  ['src/Mod/OpenSCAD/**/*']
 
 "Mod: Part":
 - changed-files:
@@ -64,18 +32,6 @@
 - changed-files:
   - any-glob-to-any-file:  ['src/Mod/PartDesign/**/*']
 
-"Mod: CAM":
-- changed-files:
-  - any-glob-to-any-file:  ['src/Mod/CAM/**/*']
-
-"Mod: Points":
-- changed-files:
-  - any-glob-to-any-file:  ['src/Mod/Points/**/*']
-
-"Mod: Reverse Engineering":
-- changed-files:
-  - any-glob-to-any-file:  ['src/Mod/ReverseEngineering/**/*']
-
 "Mod: Sketcher":
 - changed-files:
   - any-glob-to-any-file:  ['src/Mod/Sketcher/**/*']
@@ -84,41 +40,13 @@
 - changed-files:
   - any-glob-to-any-file:  ['src/Mod/Spreadsheet/**/*']
 
-"Mod: Start":
-- changed-files:
-  - any-glob-to-any-file:  ['src/Mod/Start/**/*']
-
-"Mod: Surface":
-- changed-files:
-  - any-glob-to-any-file:  ['src/Mod/Surface/**/*']
-
-"Mod: TechDraw":
-- changed-files:
-  - any-glob-to-any-file:  ['src/Mod/TechDraw/**/*']
-
-"Mod: Test":
-- changed-files:
-  - any-glob-to-any-file:  ['src/Mod/Test/**/*']
-
 "Mod: Import":
 - changed-files:
   - any-glob-to-any-file:  ['src/Mod/Import/**/*']
 
-"Mod: Robot":
-- changed-files:
-  - any-glob-to-any-file:  ['src/Mod/Robot/**/*']
-
 "Mod: Show":
 - changed-files:
   - any-glob-to-any-file:  ['src/Mod/Show/**/*']
-
-"Mod: Web":
-- changed-files:
-  - any-glob-to-any-file:  ['src/Mod/Web/**/*']
-
-"Mod: Help":
-- changed-files:
-  - any-glob-to-any-file:  ['src/Mod/Help/**/*']
 
 # 'Packaging' related labels
 

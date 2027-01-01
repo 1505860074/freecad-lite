@@ -68,14 +68,6 @@ runs:
           testLogFile: ${{ inputs.reportdir }}base_gtest_test_log.txt
           testName: Base
           shellCmd: ${{ inputs.shellCmd }}
-      - name: C++ CAM tests
-        id: cam
-        uses: ./.github/workflows/actions/runCPPTests/runSingleTest
-        with:
-          testCommand: ${{ inputs.builddir }}/tests/CAM_tests_run --gtest_output=json:${{ inputs.reportdir }}cam_gtest_results.json
-          testLogFile: ${{ inputs.reportdir }}cam_gtest_test_log.txt
-          testName: CAM
-          shellCmd: ${{ inputs.shellCmd }}
       - name: C++ Gui tests
         id: gui
         uses: ./.github/workflows/actions/runCPPTests/runSingleTest
@@ -90,14 +82,6 @@ runs:
         with:
           builddir: ${{ inputs.builddir }}
           testLogFile: ${{ inputs.reportdir }}qt_ctest_log.txt
-          shellCmd: ${{ inputs.shellCmd }}
-      - name: C++ Material tests
-        id: material
-        uses: ./.github/workflows/actions/runCPPTests/runSingleTest
-        with:
-          testCommand: ${{ inputs.builddir }}/tests/Material_tests_run --gtest_output=json:${{ inputs.reportdir }}material_gtest_results.json
-          testLogFile: ${{ inputs.reportdir }}material_gtest_test_log.txt
-          testName: Material
           shellCmd: ${{ inputs.shellCmd }}
       - name: C++ Measure tests
         id: measure
@@ -115,14 +99,6 @@ runs:
           testLogFile: ${{ inputs.reportdir }}mesh_gtest_test_log.txt
           testName: Mesh
           shellCmd: ${{ inputs.shellCmd }}
-      - name: C++ MeshPart tests
-        id: meshpart
-        uses: ./.github/workflows/actions/runCPPTests/runSingleTest
-        with:
-          testCommand: ${{ inputs.builddir }}/tests/MeshPart_tests_run --gtest_output=json:${{ inputs.reportdir }}meshpart_gtest_results.json
-          testLogFile: ${{ inputs.reportdir }}meshpart_gtest_test_log.txt
-          testName: MeshPart
-          shellCmd: ${{ inputs.shellCmd }}
       - name: C++ Part tests
         id: part
         uses: ./.github/workflows/actions/runCPPTests/runSingleTest
@@ -139,14 +115,6 @@ runs:
           testLogFile: ${{ inputs.reportdir }}PartDesign_gtest_test_log.txt
           testName: PartDesign
           shellCmd: ${{ inputs.shellCmd }}
-      - name: C++ Points tests
-        id: points
-        uses: ./.github/workflows/actions/runCPPTests/runSingleTest
-        with:
-          testCommand: ${{ inputs.builddir }}/tests/Points_tests_run --gtest_output=json:${{ inputs.reportdir }}points_gtest_results.json
-          testLogFile: ${{ inputs.reportdir }}points_gtest_test_log.txt
-          testName: Points
-          shellCmd: ${{ inputs.shellCmd }}
       - name: C++ Sketcher tests
         id: sketcher
         uses: ./.github/workflows/actions/runCPPTests/runSingleTest
@@ -162,14 +130,6 @@ runs:
           testCommand: ${{ inputs.builddir }}/tests/Spreadsheet_tests_run --gtest_output=json:${{ inputs.reportdir }}spreadsheet_gtest_results.json
           testLogFile: ${{ inputs.reportdir }}spreadsheet_gtest_test_log.txt
           testName: Spreadsheet
-          shellCmd: ${{ inputs.shellCmd }}
-      - name: C++ Start tests
-        id: start
-        uses: ./.github/workflows/actions/runCPPTests/runSingleTest
-        with:
-          testCommand: ${{ inputs.builddir }}/tests/Start_tests_run --gtest_output=json:${{ inputs.reportdir }}start_gtest_results.json
-          testLogFile: ${{ inputs.reportdir }}start_gtest_test_log.txt
-          testName: Start
           shellCmd: ${{ inputs.shellCmd }}
       - name: Compose summary report based on test results
         if: always()

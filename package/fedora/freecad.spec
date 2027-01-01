@@ -3,8 +3,6 @@
 %bcond_without  bundled_zipios
 # rpmbuild --with=bundled_pycxx:  use bundled version of pycxx
 %bcond_with bundled_pycxx
-# rpmbuild --without=bundled_smesh:  don't use bundled version of Salome's Mesh
-%bcond_without bundled_smesh
 # rpmbuild --without=bundled_gtest:  don't use bundled version of gtest and gmock
 %bcond_with bundled_gtest
 
@@ -29,20 +27,18 @@ Source0:        freecad-sources.tar.gz
 
 # Maintainers:  keep this list of plugins up to date
 # List plugins in %%{_libdir}/%%{name}/lib, less '.so' and 'Gui.so', here
-%global plugins AssemblyApp AssemblyGui CAMSimulator DraftUtils Fem FreeCAD Import Inspection MatGui Materials Measure Mesh MeshPart Part PartDesignGui Path PathApp PathSimulator Points QtUnitGui ReverseEngineering Robot Sketcher Spreadsheet Start Surface TechDraw Web _PartDesign area flatmesh libDriver libDriverDAT libDriverSTL libDriverUNV libE57Format libMEFISTO2 libSMDS libSMESH libSMESHDS libStdMeshers libarea-native tsp_solver
+%global plugins AssemblyApp AssemblyGui FreeCAD Import Measure Mesh Part PartDesignGui Sketcher Spreadsheet _PartDesign
 
 %global exported_libs libOndselSolver
 
 
-# See FreeCAD-main/src/3rdParty/salomesmesh/CMakeLists.txt to find this out.
-%global bundled_smesh_version 7.7.1.0
 # See /src/3rdParty/PyCXX/CXX/Version.h to find this out.
 %global bundled_pycxx_version 7.1.9
 # See /src/3rdParty/OndselSolver/CMakeLists.txt to find this out.
 %global bundled_ondsel_solver_version 1.0.1
 
 # Utilities
-BuildRequires:  cmake gcc-c++ gettext doxygen swig graphviz gcc-gfortran desktop-file-utils tbb-devel ninja-build strace
+BuildRequires:  cmake gcc-c++ gettext doxygen swig graphviz desktop-file-utils tbb-devel ninja-build strace
 %if %{with tests}
 BuildRequires:  python3-typing-extensions xwayland-run weston
 %if %{without bundled_gtest}
@@ -51,11 +47,7 @@ BuildRequires: gtest-devel gmock-devel
 %endif
 
 # Development Libraries
-BuildRequires:boost-devel Coin4-devel eigen3-devel freeimage-devel libglvnd-devel libicu-devel libspnav-devel libXmu-devel med-devel mesa-libEGL-devel mesa-libGLU-devel netgen-mesher-devel netgen-mesher-devel-private opencascade-devel openmpi-devel python3 python3-devel python3-lark python3-matplotlib python3-pivy python3-pybind11 python3-pyside6-devel python3-shiboken6-devel pyside6-tools qt6-qttools-static qt6-qtsvg-devel vtk-devel xerces-c-devel yaml-cpp-devel
-#pcl-devel
-%if %{without bundled_smesh}
-BuildRequires:  smesh-devel
-%endif
+BuildRequires:boost-devel Coin4-devel eigen3-devel freeimage-devel libglvnd-devel libicu-devel libspnav-devel libXmu-devel mesa-libEGL-devel mesa-libGLU-devel opencascade-devel python3 python3-devel python3-pivy python3-pyside6-devel python3-shiboken6-devel pyside6-tools qt6-qttools-static qt6-qtsvg-devel xerces-c-devel yaml-cpp-devel
 %if %{without bundled_zipios}
 BuildRequires:  zipios++-devel
 %endif
@@ -73,17 +65,13 @@ Requires:       %{name}-data = %{epoch}:%{version}-%{release}
 # Obsolete old doc package since it's required for functionality.
 Obsoletes:      %{name}-doc < 0.22-1
 
-Requires:       hicolor-icon-theme python3-matplotlib python3-pivy python3-collada python3-pyside6 qt6-assistant python3-typing-extensions python3-defusedxml python3-ply
+Requires:       hicolor-icon-theme python3-pivy python3-collada python3-pyside6 qt6-assistant python3-typing-extensions python3-defusedxml python3-ply
 
-%if %{with bundled_smesh}
-Provides:       bundled(smesh) = %{bundled_smesh_version}
-%endif
 %if %{with bundled_pycxx}
 Provides:       bundled(python-pycxx) = %{bundled_pycxx_version}
 %endif
 Provides:       bundled(libondselsolver) = %{bundled_ondsel_solver_version}
 
-Recommends:     python3-pysolar IfcOpenShell-python3
 
 
 
@@ -149,14 +137,10 @@ Development file for OndselSolver
         -DCMAKE_INSTALL_INCLUDEDIR=%{_includedir} \
         -DRESOURCEDIR=%{_datadir}/%{name} \
         -DFREECAD_USE_EXTERNAL_PIVY=TRUE \
-        -DFREECAD_USE_PCL:BOOL=OFF \
         -DOpenGL_GL_PREFERENCE=GLVND \
         -DUSE_OCC=TRUE \
     %if %{without bundled_pycxx}
         -DFREECAD_USE_EXTERNAL_PYCXX=TRUE \
-    %endif
-    %if %{without bundled_smesh}
-        -DFREECAD_USE_EXTERNAL_SMESH=TRUE \
     %endif
     %if %{without bundled_zipios}
         -DFREECAD_USE_EXTERNAL_ZIPIOS=TRUE \
@@ -181,8 +165,6 @@ Development file for OndselSolver
     ln -s ../%{_lib}/%{name}/bin/FreeCAD %{buildroot}%{_bindir}/FreeCAD
     ln -s ../%{_lib}/%{name}/bin/FreeCADCmd %{buildroot}%{_bindir}/FreeCADCmd
 
-    # Remove header from external library that's erroneously installed
-    rm -rf %{buildroot}%{_libdir}/%{name}/include/E57Format
     rm -rf %{buildroot}%{_includedir}/gmock
     rm -rf %{buildroot}%{_includedir}/gtest
 
