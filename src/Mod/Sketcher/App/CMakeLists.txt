@@ -79,6 +79,8 @@ SET(Features_SRCS
     SketchAnalysis.cpp
     SmoothEnvelope.h
     SmoothEnvelope.cpp
+    HoleLayout.h
+    HoleLayout.cpp
     OpenProfileAnalysis.h
     OpenProfileAnalysis.cpp
     OpenGeometryCleanup.h

@@ -558,6 +558,12 @@ public:
     void purgeHandler();
     //@}
 
+    /** @name temporary overlay nodes managed by tools and live previews */
+    //@{
+    void addNodeToRoot(SoSeparator* node);
+    void removeNodeFromRoot(SoSeparator* node);
+    //@}
+
     bool isConstructionMode() const;
 
     // set the current GeometryCreationMode mode
@@ -995,10 +1001,6 @@ private:
     bool isSketchFullyConstrained() const;
 
     bool haveConstraintsInvalidGeometry() const;
-
-    void addNodeToRoot(SoSeparator* node);
-
-    void removeNodeFromRoot(SoSeparator* node);
 
     bool isConstraintPreselected(int constraintId) const;
 

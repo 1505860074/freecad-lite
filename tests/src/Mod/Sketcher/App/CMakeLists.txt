@@ -10,6 +10,7 @@ add_executable(Sketcher_tests_run
         SketchObjectFaceProjection.cpp
         SketchObjectSymmetric.cpp
         SmoothEnvelope.cpp
+        HoleLayout.cpp
 )
 
 add_subdirectory(planegcs)

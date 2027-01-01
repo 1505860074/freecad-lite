@@ -577,6 +577,7 @@ inline void SketcherAddWorkbenchTools<Gui::MenuItem>(Gui::MenuItem& consaccel)
               << "Sketcher_Scale"
               << "Sketcher_Offset"
               << "Sketcher_SmoothHoleEnvelope"
+              << "Sketcher_AdaptiveHoles"
               << "Sketcher_Symmetry"
               << "Sketcher_RemoveAxesAlignment"
               << "Separator"
@@ -604,6 +605,7 @@ inline void SketcherAddWorkbenchTools<Gui::ToolBarItem>(Gui::ToolBarItem& consac
               << "Sketcher_Scale"
               << "Sketcher_Offset"
               << "Sketcher_SmoothHoleEnvelope"
+              << "Sketcher_AdaptiveHoles"
               << "Sketcher_Symmetry"
               << "Sketcher_RemoveAxesAlignment";
 }

@@ -85,6 +85,8 @@ SET(SketcherGui_SRCS
     CommandSketcherTools.cpp
     CommandSketcherSmoothEnvelope.h
     CommandSketcherSmoothEnvelope.cpp
+    CommandSketcherHoleLayout.h
+    CommandSketcherHoleLayout.cpp
     CommandSketcherBSpline.cpp
     CommandSketcherOverlay.cpp
     CommandSketcherVirtualSpace.cpp

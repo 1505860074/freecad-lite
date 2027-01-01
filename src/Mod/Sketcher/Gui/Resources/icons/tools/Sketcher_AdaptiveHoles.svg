@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg width="64" height="64" viewBox="0 0 64 64" version="1.1"
+     xmlns="http://www.w3.org/2000/svg">
+  <title>Adaptive Lightening Holes</title>
+  <rect x="2" y="2" width="60" height="60" rx="8" fill="#f4f4f4" stroke="#8a8a8a" stroke-width="2"/>
+  <!-- region boundary -->
+  <path d="M 10,14 L 54,12 L 52,50 L 12,52 Z"
+        fill="#d9eef7" stroke="#2c6e8f" stroke-width="2.5" stroke-linejoin="round"/>
+  <!-- adaptive holes of varying size and rotation -->
+  <circle cx="24" cy="25" r="7" fill="#ffffff" stroke="#0b7f95" stroke-width="2.2"/>
+  <ellipse cx="43" cy="23" rx="6.5" ry="3.6" transform="rotate(-25 43 23)"
+           fill="#ffffff" stroke="#0b7f95" stroke-width="2.2"/>
+  <rect x="17" y="35" width="16" height="8" rx="4" transform="rotate(12 25 39)"
+        fill="#ffffff" stroke="#0b7f95" stroke-width="2.2"/>
+  <circle cx="43" cy="40" r="4.5" fill="#ffffff" stroke="#0b7f95" stroke-width="2.2"/>
+  <path d="M 37,44 L 45,45 L 42,37 Z" transform="rotate(20 41 42)"
+        fill="#ffffff" stroke="#0b7f95" stroke-width="1.8" stroke-linejoin="round"/>
+</svg>
