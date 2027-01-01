@@ -23,6 +23,7 @@
  ***************************************************************************/
 
 #include <QMessageBox>
+#include <QPushButton>
 
 #include "Dialogs/DlgPreferencePackManagementImp.h"
 #include "ui_DlgPreferencePackManagement.h"
