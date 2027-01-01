@@ -175,6 +175,11 @@ TEST_F(SketchObjectFaceProjectionTest, collapsesPerpendicularPlanarFaceToLine)
 
 TEST_F(SketchObjectFaceProjectionTest, projectsFaceFromPlacedLinkInsideAssembly)
 {
+    // Unified-model App::Part containers reject App::Link children. Keep this
+    // regression test on a legacy document, where the link-in-container layout
+    // is still loadable and must resolve its full global placement.
+    _doc->setStatus(App::Document::LegacyModel, true);
+
     auto* source = _doc->addObject<Part::Feature>("Source");
     source->Shape.setValue(BRepPrimAPI_MakeBox(10.0, 6.0, 4.0).Solid());
 
