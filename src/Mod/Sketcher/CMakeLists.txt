@@ -26,6 +26,7 @@ set(Sketcher_TestScripts
     SketcherTests/TestSketchInternalFaces.py
     SketcherTests/TestSketcherEllipse.py
     SketcherTests/TestSketchAutoDeactivate.py
+    SketcherTests/TestSketchOpenGeometryCleanup.py
 )
 
 if(BUILD_GUI)

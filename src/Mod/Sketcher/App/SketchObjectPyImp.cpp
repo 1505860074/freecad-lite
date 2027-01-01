@@ -269,6 +269,19 @@ PyObject* SketchObjectPy::deleteAllGeometry(PyObject* args)
     Py_Return;
 }
 
+PyObject* SketchObjectPy::removeUnclosedGeometry(PyObject* args)
+{
+    PyObject* noSolve = Py_False;
+    if (!PyArg_ParseTuple(args, "|O!", &PyBool_Type, &noSolve)) {
+        return nullptr;
+    }
+
+    const int count = this->getSketchObjectPtr()->removeUnclosedGeometry(
+        Base::asBoolean(noSolve) ? DeleteOption::NoSolve : DeleteOption::UpdateGeometry
+    );
+    return Py::new_reference_to(Py::Long(count));
+}
+
 PyObject* SketchObjectPy::detectDegeneratedGeometries(PyObject* args)
 {
     double tolerance {};

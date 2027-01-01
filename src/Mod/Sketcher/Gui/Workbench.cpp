@@ -580,6 +580,7 @@ inline void SketcherAddWorkbenchTools<Gui::MenuItem>(Gui::MenuItem& consaccel)
               << "Sketcher_Symmetry"
               << "Sketcher_RemoveAxesAlignment"
               << "Separator"
+              << "Sketcher_RemoveUnclosedGeometry"
               << "Sketcher_DeleteAllGeometry"
               << "Sketcher_DeleteAllConstraints"
               << "Separator"
@@ -593,7 +594,8 @@ inline void SketcherAddWorkbenchTools<Gui::ToolBarItem>(Gui::ToolBarItem& consac
 {
     SketcherAddWorkspaceFillets(consaccel);
     SketcherAddWorkspaceCurveEdition(consaccel);
-    consaccel << "Sketcher_CompExternal"
+    consaccel << "Sketcher_RemoveUnclosedGeometry"
+              << "Sketcher_CompExternal"
               << "Sketcher_ProjectFaceConstruction"
               << "Sketcher_CarbonCopy"
               << "Separator"
