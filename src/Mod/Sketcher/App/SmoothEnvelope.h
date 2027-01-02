@@ -25,8 +25,8 @@ struct SmoothEnvelopeResult
     bool ok = false;
     std::string error;
 
-    /// New geometry to add to the sketch (one closed B-spline, or one open
-    /// B-spline per gap between guide chains).
+    /// New exact geometry to add to the sketch: lines and circular arcs (or one
+    /// full circle). Guide edges already in the sketch are not duplicated.
     std::vector<std::unique_ptr<Part::Geometry>> generated;
 
     /// Closed preview contour in sketch coordinates (the last point is not

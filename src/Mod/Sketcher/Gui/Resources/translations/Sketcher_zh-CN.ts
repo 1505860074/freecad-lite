@@ -8931,8 +8931,8 @@ Note: While the Text constraint is active, any constraints applied directly to t
       <translation>平滑孔洞外轮廓</translation>
     </message>
     <message>
-      <source>Creates a single smooth outer contour around the selected holes. Selected open curves act as exact guide edges; all other ordinary geometry is avoided as obstacles. No sketch constraints are added.</source>
-      <translation>【FreeCAD Lite 新增】围绕选中的孔洞生成单条平滑外轮廓。选中的开放曲线作为精确引导边，其他普通几何作为障碍物避让；不会向草图添加任何约束。</translation>
+      <source>Creates a single smooth outer contour made of exact lines and circular arcs around the selected holes. Selected open curves act as exact guide edges; all other ordinary geometry is avoided as obstacles. No sketch constraints are added.</source>
+      <translation>【FreeCAD Lite 新增】围绕选中的孔洞生成由精确直线和圆弧组成的单条平滑外轮廓。选中的开放曲线作为精确引导边，其他普通几何作为障碍物避让；不会向草图添加任何约束。</translation>
     </message>
     <message>
       <source>Minimum distance from holes and obstacles to the generated contour.</source>
@@ -9210,6 +9210,30 @@ Note: While the Text constraint is active, any constraints applied directly to t
   </context>
   <context>
     <name>SmoothEnvelope</name>
+    <message>
+      <source>Only lines, circles, and circular arcs are supported; other curve types are not accepted.</source>
+      <translation>仅支持直线、圆和圆弧；不接受其他曲线类型。</translation>
+    </message>
+    <message>
+      <source>Internal error: generated geometry contains an unsupported curve type.</source>
+      <translation>内部错误：生成的几何包含不支持的曲线类型。</translation>
+    </message>
+    <message>
+      <source>Internal error: geometric operation failed while building the contour.</source>
+      <translation>内部错误：构建轮廓时几何操作失败。</translation>
+    </message>
+    <message>
+      <source>An obstacle lies inside the generated contour.</source>
+      <translation>有障碍物位于生成的轮廓内部。</translation>
+    </message>
+    <message>
+      <source>The contour touches an obstacle.</source>
+      <translation>轮廓接触了障碍物。</translation>
+    </message>
+    <message>
+      <source>Obstacles intersect the generated contour.</source>
+      <translation>障碍物与生成的轮廓相交。</translation>
+    </message>
     <message>
       <source>Selected geometry is not a curve.</source>
       <translation>所选几何不是曲线。</translation>
