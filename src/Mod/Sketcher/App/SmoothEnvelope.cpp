@@ -660,7 +660,8 @@ bool makeWireFromEdges(
 bool makeFaceFromWire(const TopoDS_Wire& wire, TopoDS_Face& out, std::string& error)
 {
     try {
-        BRepBuilderAPI_MakeFace mk(gp::XOY(), wire, Standard_True);
+        const gp_Pln plane(gp_Pnt(0.0, 0.0, 0.0), gp_Dir(0.0, 0.0, 1.0));
+        BRepBuilderAPI_MakeFace mk(plane, wire, Standard_True);
         if (!mk.IsDone()) {
             error = "Generated contour is degenerate.";
             return false;
