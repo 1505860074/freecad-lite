@@ -89,7 +89,8 @@ public:
         auto* mainLayout = new QVBoxLayout(this);
 
         auto* description = new QLabel(
-            tr("Creates a single smooth outer contour around the selected holes. "
+            tr("Creates a single smooth outer contour made of exact lines and "
+               "circular arcs around the selected holes. "
                "Selected open curves act as exact guide edges; all other ordinary "
                "geometry is avoided as obstacles. No sketch constraints are added."),
             this
@@ -255,16 +256,6 @@ private:
         if (error.startsWith(conflictPrefix)) {
             return tr("Smoothing radius is too large or an obstacle conflicts with the contour: %1")
                 .arg(localizedError(error.mid(conflictPrefix.size())));
-        }
-        const QString closedCurvePrefix = QStringLiteral("Failed to fit a closed smooth curve: ");
-        if (error.startsWith(closedCurvePrefix)) {
-            return tr("Failed to fit a closed smooth curve: %1")
-                .arg(localizedError(error.mid(closedCurvePrefix.size())));
-        }
-        const QString connectorPrefix = QStringLiteral("Failed to fit a connector spline: ");
-        if (error.startsWith(connectorPrefix)) {
-            return tr("Failed to fit a connector spline: %1")
-                .arg(localizedError(error.mid(connectorPrefix.size())));
         }
         return QCoreApplication::translate("SmoothEnvelope", error.toUtf8().constData());
     }

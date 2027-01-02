@@ -5,8 +5,10 @@
 
 #include <algorithm>
 #include <cmath>
+#include <map>
 #include <memory>
 #include <numbers>
+#include <string>
 #include <vector>
 
 #include <FCConfig.h>
@@ -76,26 +78,120 @@ int addLine(SketchObject& sketch, double x0, double y0, double x1, double y1)
     return sketch.addGeometry(&line);
 }
 
-const Part::GeomBSplineCurve* asBSpline(const Part::Geometry* geo)
+bool isAllowedCurve(const Part::Geometry* geo)
 {
-    if (!geo || !geo->is<Part::GeomBSplineCurve>()) {
-        return nullptr;
-    }
-    return static_cast<const Part::GeomBSplineCurve*>(geo);
+    return geo
+        && (geo->is<Part::GeomLineSegment>() || geo->is<Part::GeomArcOfCircle>()
+            || geo->is<Part::GeomCircle>());
 }
 
-std::vector<P> sampleCurve(const Part::GeomCurve* curve, int count)
+void expectAllowedExactCurves(
+    const std::vector<std::unique_ptr<Part::Geometry>>& generated
+)
 {
-    std::vector<P> out;
+    ASSERT_FALSE(generated.empty());
+    for (const auto& geo : generated) {
+        ASSERT_NE(geo, nullptr);
+        EXPECT_TRUE(isAllowedCurve(geo.get()));
+        EXPECT_FALSE(geo->is<Part::GeomBSplineCurve>());
+        EXPECT_FALSE(geo->is<Part::GeomEllipse>());
+    }
+}
+
+int clusterIndex(std::vector<P>& clusters, const P& p, double tol)
+{
+    for (std::size_t i = 0; i < clusters.size(); ++i) {
+        if (dist(clusters[i], p) <= tol) {
+            return static_cast<int>(i);
+        }
+    }
+    clusters.push_back(p);
+    return static_cast<int>(clusters.size() - 1);
+}
+
+void expectClosedExactContour(
+    const std::vector<std::unique_ptr<Part::Geometry>>& generated,
+    double tol = 1e-4
+)
+{
+    if (generated.size() == 1 && generated.front()->is<Part::GeomCircle>()) {
+        return;
+    }
+    std::vector<P> clusters;
+    std::vector<int> counts;
+    int segments = 0;
+    for (const auto& geo : generated) {
+        if (!geo || geo->is<Part::GeomCircle>()) {
+            continue;
+        }
+        ++segments;
+        const Base::Vector3d a = geo->getStartPoint();
+        const Base::Vector3d b = geo->getEndPoint();
+        const int ia = clusterIndex(clusters, {a.x, a.y}, tol);
+        const int ib = clusterIndex(clusters, {b.x, b.y}, tol);
+        if (counts.size() < clusters.size()) {
+            counts.resize(clusters.size(), 0);
+        }
+        ++counts[static_cast<std::size_t>(ia)];
+        ++counts[static_cast<std::size_t>(ib)];
+        EXPECT_NE(ia, ib);
+        (void)ib;
+    }
+    ASSERT_GT(segments, 0);
+    EXPECT_EQ(counts.size(), static_cast<std::size_t>(segments));
+    for (int count : counts) {
+        EXPECT_EQ(count, 2);
+    }
+}
+
+bool curveHasEndpointAt(
+    const Part::GeomCurve* curve,
+    const P& target,
+    double tol = 1e-4
+)
+{
+    if (!curve) {
+        return false;
+    }
+    const Base::Vector3d s = curve->getStartPoint();
+    const Base::Vector3d e = curve->getEndPoint();
+    return dist({s.x, s.y}, target) <= tol || dist({e.x, e.y}, target) <= tol;
+}
+
+bool curveEndpointTangentHorizontal(
+    const Part::GeomCurve* curve,
+    const P& target,
+    double tol = 1e-4,
+    double tangentTol = 1e-3
+)
+{
+    if (!curve) {
+        return false;
+    }
     const double u0 = curve->getFirstParameter();
     const double u1 = curve->getLastParameter();
-    out.reserve(static_cast<std::size_t>(count));
-    for (int i = 0; i < count; ++i) {
-        const double u = u0 + (u1 - u0) * static_cast<double>(i) / (count - 1);
-        const Base::Vector3d v = curve->value(u);
-        out.push_back({v.x, v.y});
+    struct End
+    {
+        Base::Vector3d p;
+        Base::Vector3d d;
+    };
+    const std::vector<End> ends {
+        {curve->value(u0), curve->firstDerivativeAtParameter(u0)},
+        {curve->value(u1), curve->firstDerivativeAtParameter(u1)},
+    };
+    for (const auto& end : ends) {
+        if (dist({end.p.x, end.p.y}, target) > tol) {
+            continue;
+        }
+        const double len = std::hypot(end.d.x, end.d.y);
+        if (len <= 1e-12) {
+            continue;
+        }
+        if (std::abs(end.d.y) / len <= tangentTol) {
+            return true;
+        }
     }
-    return out;
+    return false;
 }
 
 std::vector<P> pointsNearSegment(
@@ -115,6 +211,51 @@ std::vector<P> pointsNearSegment(
     return out;
 }
 
+bool anyGeneratedArcWithCenterRadius(
+    const std::vector<std::unique_ptr<Part::Geometry>>& generated,
+    const P& center,
+    double radius,
+    double tol = 1e-4
+)
+{
+    for (const auto& geo : generated) {
+        if (!geo || !geo->is<Part::GeomArcOfCircle>()) {
+            continue;
+        }
+        const auto* arc = static_cast<const Part::GeomArcOfCircle*>(geo.get());
+        const Base::Vector3d c = arc->getCenter();
+        if (dist({c.x, c.y}, center) <= tol
+            && std::abs(arc->getRadius() - radius) <= tol) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool generatedContainsGuideLine(
+    const std::vector<std::unique_ptr<Part::Geometry>>& generated,
+    const P& a,
+    const P& b,
+    double tol = 1e-4
+)
+{
+    for (const auto& geo : generated) {
+        if (!geo || !geo->is<Part::GeomLineSegment>()) {
+            continue;
+        }
+        const Base::Vector3d s = geo->getStartPoint();
+        const Base::Vector3d e = geo->getEndPoint();
+        const P ps {s.x, s.y};
+        const P pe {e.x, e.y};
+        const bool match = (dist(ps, a) <= tol && dist(pe, b) <= tol)
+            || (dist(ps, b) <= tol && dist(pe, a) <= tol);
+        if (match) {
+            return true;
+        }
+    }
+    return false;
+}
+
 }  // namespace
 
 TEST_F(SketchObjectTest, smoothEnvelopeSingleCircle)
@@ -123,31 +264,30 @@ TEST_F(SketchObjectTest, smoothEnvelopeSingleCircle)
     const auto res = computeSmoothEnvelope(*getObject(), {circle}, 2.0, 1.0);
     ASSERT_TRUE(res.ok) << res.error;
     ASSERT_EQ(res.generated.size(), 1U);
-    const auto* curve = asBSpline(res.generated.front().get());
-    ASSERT_NE(curve, nullptr);
-    EXPECT_TRUE(curve->isPeriodic());
-    EXPECT_TRUE(GeometryFacade::getFacade(curve)->isBSplineInfoHidden());
+    ASSERT_TRUE(res.generated.front()->is<Part::GeomCircle>());
+    const auto* circleGeo = static_cast<const Part::GeomCircle*>(res.generated.front().get());
+    EXPECT_NEAR(circleGeo->getRadius(), 12.0, 1e-5);
+    const Base::Vector3d c = circleGeo->getCenter();
+    EXPECT_NEAR(c.x, 0.0, 1e-5);
+    EXPECT_NEAR(c.y, 0.0, 1e-5);
     EXPECT_EQ(getObject()->getInternalGeometry().size(), 1U);
     EXPECT_EQ(getObject()->Constraints.getSize(), 0U);
     EXPECT_GT(res.preview.size(), 16U);
 
     for (const auto& p : res.preview) {
         const double radius = std::hypot(p.x, p.y);
-        EXPECT_GE(radius, 12.0 - 2e-3);
-        EXPECT_LE(radius, 13.5);
+        EXPECT_NEAR(radius, 12.0, 1e-3);
     }
 }
 
-TEST_F(SketchObjectTest, smoothEnvelopeTwoFarHolesSinglePeriodicCurve)
+TEST_F(SketchObjectTest, smoothEnvelopeTwoFarHolesExactContour)
 {
     const int c1 = addCircle(*getObject(), -20.0, 0.0, 5.0);
     const int c2 = addCircle(*getObject(), 20.0, 0.0, 5.0);
     const auto res = computeSmoothEnvelope(*getObject(), {c1, c2}, 2.0, 0.5);
     ASSERT_TRUE(res.ok) << res.error;
-    ASSERT_EQ(res.generated.size(), 1U);
-    const auto* curve = asBSpline(res.generated.front().get());
-    ASSERT_NE(curve, nullptr);
-    EXPECT_TRUE(curve->isPeriodic());
+    expectAllowedExactCurves(res.generated);
+    expectClosedExactContour(res.generated);
 
     for (const auto& p : res.preview) {
         const double d1 = std::hypot(p.x + 20.0, p.y);
@@ -171,7 +311,8 @@ TEST_F(SketchObjectTest, smoothEnvelopeOverlappingHolesUnion)
     const int c2 = addCircle(*getObject(), 6.0, 0.0, 8.0);
     const auto res = computeSmoothEnvelope(*getObject(), {c1, c2}, 2.0, 1.0);
     ASSERT_TRUE(res.ok) << res.error;
-    ASSERT_EQ(res.generated.size(), 1U);
+    expectAllowedExactCurves(res.generated);
+    expectClosedExactContour(res.generated);
     for (const auto& p : res.preview) {
         const double d1 = std::hypot(p.x, p.y);
         const double d2 = std::hypot(p.x - 6.0, p.y);
@@ -187,7 +328,17 @@ TEST_F(SketchObjectTest, smoothEnvelopeSelectingOneLoopSegmentExpandsWholeLoop)
     const int l3 = addLine(*getObject(), -10.0, 8.0, -10.0, -8.0);
     const auto res = computeSmoothEnvelope(*getObject(), {l2}, 2.0, 1.0);
     ASSERT_TRUE(res.ok) << res.error;
-    ASSERT_EQ(res.generated.size(), 1U);
+    expectAllowedExactCurves(res.generated);
+    expectClosedExactContour(res.generated);
+    EXPECT_GE(res.generated.size(), 4U);
+    bool hasLine = false;
+    bool hasArc = false;
+    for (const auto& geo : res.generated) {
+        hasLine = hasLine || geo->is<Part::GeomLineSegment>();
+        hasArc = hasArc || geo->is<Part::GeomArcOfCircle>();
+    }
+    EXPECT_TRUE(hasLine);
+    EXPECT_TRUE(hasArc);
     // The rectangular loop is selected as a hole through one selected edge.
     for (const auto& p : res.preview) {
         const double dx = std::max(std::abs(p.x) - 10.0, 0.0);
@@ -206,29 +357,30 @@ TEST_F(SketchObjectTest, smoothEnvelopeGuideEdgeExactAndTangent)
     const int guide = addLine(*getObject(), -20.0, 15.0, 20.0, 15.0);
     const auto res = computeSmoothEnvelope(*getObject(), {circle, guide}, 2.0, 1.0);
     ASSERT_TRUE(res.ok) << res.error;
-    ASSERT_EQ(res.generated.size(), 1U);
-    const auto* curve = asBSpline(res.generated.front().get());
-    ASSERT_NE(curve, nullptr);
-    EXPECT_FALSE(curve->isPeriodic());
-    EXPECT_TRUE(GeometryFacade::getFacade(curve)->isBSplineInfoHidden());
+    expectAllowedExactCurves(res.generated);
+    EXPECT_FALSE(generatedContainsGuideLine(res.generated, {-20.0, 15.0}, {20.0, 15.0}));
 
-    const double u0 = curve->getFirstParameter();
-    const double u1 = curve->getLastParameter();
-    const Base::Vector3d pStart = curve->value(u0);
-    const Base::Vector3d pEnd = curve->value(u1);
     const P a {-20.0, 15.0};
     const P b {20.0, 15.0};
-    const P s {pStart.x, pStart.y};
-    const P e {pEnd.x, pEnd.y};
-    const bool forward = dist(s, a) < 1e-5 && dist(e, b) < 1e-5;
-    const bool backward = dist(s, b) < 1e-5 && dist(e, a) < 1e-5;
-    EXPECT_TRUE(forward || backward);
-
-    const Base::Vector3d dStart = curve->firstDerivativeAtParameter(u0);
-    const Base::Vector3d dEnd = curve->firstDerivativeAtParameter(u1);
-    const double tangentTol = 1e-3;
-    EXPECT_NEAR(std::abs(dStart.x) / std::hypot(dStart.x, dStart.y), 1.0, tangentTol);
-    EXPECT_NEAR(std::abs(dEnd.x) / std::hypot(dEnd.x, dEnd.y), 1.0, tangentTol);
+    bool endpointAtA = false;
+    bool endpointAtB = false;
+    bool tangentAtA = false;
+    bool tangentAtB = false;
+    for (const auto& geo : res.generated) {
+        const auto* curve = dynamic_cast<const Part::GeomCurve*>(geo.get());
+        ASSERT_NE(curve, nullptr);
+        endpointAtA = endpointAtA || curveHasEndpointAt(curve, a);
+        endpointAtB = endpointAtB || curveHasEndpointAt(curve, b);
+        tangentAtA = tangentAtA || curveEndpointTangentHorizontal(curve, a);
+        tangentAtB = tangentAtB || curveEndpointTangentHorizontal(curve, b);
+    }
+    EXPECT_TRUE(endpointAtA);
+    EXPECT_TRUE(endpointAtB);
+    EXPECT_TRUE(tangentAtA);
+    EXPECT_TRUE(tangentAtB);
+    // Endpoint caps have radius hf = d / 2 and stay tangent to the guide.
+    EXPECT_TRUE(anyGeneratedArcWithCenterRadius(res.generated, {20.0, 14.0}, 1.0));
+    EXPECT_TRUE(anyGeneratedArcWithCenterRadius(res.generated, {-20.0, 14.0}, 1.0));
 
     // Original guide remains unchanged; generated geometry closes the contour.
     EXPECT_EQ(getObject()->getInternalGeometry().size(), 2U);
@@ -244,7 +396,8 @@ TEST_F(SketchObjectTest, smoothEnvelopeGuidePriorityCloserThanOffset)
     const int guide = addLine(*getObject(), -5.0, 11.0, 5.0, 11.0);
     const auto res = computeSmoothEnvelope(*getObject(), {circle, guide}, 2.0, 1.0);
     ASSERT_TRUE(res.ok) << res.error;
-    ASSERT_EQ(res.generated.size(), 1U);
+    expectAllowedExactCurves(res.generated);
+    EXPECT_FALSE(generatedContainsGuideLine(res.generated, {-5.0, 11.0}, {5.0, 11.0}));
     EXPECT_TRUE(pointInPolygon({0.0, 0.0}, res.preview));
     const auto guidePts = pointsNearSegment(
         res.preview,
@@ -253,6 +406,27 @@ TEST_F(SketchObjectTest, smoothEnvelopeGuidePriorityCloserThanOffset)
         1e-5
     );
     EXPECT_GE(guidePts.size(), 2U);
+
+    const P a {-5.0, 11.0};
+    const P b {5.0, 11.0};
+    bool endpointAtA = false;
+    bool endpointAtB = false;
+    bool tangentAtA = false;
+    bool tangentAtB = false;
+    for (const auto& geo : res.generated) {
+        const auto* curve = dynamic_cast<const Part::GeomCurve*>(geo.get());
+        if (!curve) {
+            continue;
+        }
+        endpointAtA = endpointAtA || curveHasEndpointAt(curve, a);
+        endpointAtB = endpointAtB || curveHasEndpointAt(curve, b);
+        tangentAtA = tangentAtA || curveEndpointTangentHorizontal(curve, a);
+        tangentAtB = tangentAtB || curveEndpointTangentHorizontal(curve, b);
+    }
+    EXPECT_TRUE(endpointAtA);
+    EXPECT_TRUE(endpointAtB);
+    EXPECT_TRUE(tangentAtA);
+    EXPECT_TRUE(tangentAtB);
 }
 
 TEST_F(SketchObjectTest, smoothEnvelopeAvoidsObstacleBetweenFarHoles)
@@ -262,7 +436,8 @@ TEST_F(SketchObjectTest, smoothEnvelopeAvoidsObstacleBetweenFarHoles)
     const int obstacle = addLine(*getObject(), 0.0, -10.0, 0.0, 10.0);
     const auto res = computeSmoothEnvelope(*getObject(), {c1, c2}, 2.0, 0.5);
     ASSERT_TRUE(res.ok) << res.error;
-    ASSERT_EQ(res.generated.size(), 1U);
+    expectAllowedExactCurves(res.generated);
+    expectClosedExactContour(res.generated);
     (void)obstacle;
 
     const P oa {0.0, -10.0};
@@ -283,12 +458,14 @@ TEST_F(SketchObjectTest, smoothEnvelopeMultipleDisconnectedGuides)
     const int bottom = addLine(*getObject(), 15.0, -12.0, -15.0, -12.0);
     const auto res = computeSmoothEnvelope(*getObject(), {circle, top, bottom}, 2.0, 1.0);
     ASSERT_TRUE(res.ok) << res.error;
-    ASSERT_EQ(res.generated.size(), 2U);
-    for (const auto& geo : res.generated) {
-        const auto* curve = asBSpline(geo.get());
-        ASSERT_NE(curve, nullptr);
-        EXPECT_FALSE(curve->isPeriodic());
-    }
+    expectAllowedExactCurves(res.generated);
+    EXPECT_GT(res.generated.size(), 4U);
+    EXPECT_FALSE(
+        generatedContainsGuideLine(res.generated, {-15.0, 12.0}, {15.0, 12.0})
+    );
+    EXPECT_FALSE(
+        generatedContainsGuideLine(res.generated, {15.0, -12.0}, {-15.0, -12.0})
+    );
     EXPECT_EQ(getObject()->getInternalGeometry().size(), 3U);
     EXPECT_TRUE(pointInPolygon({0.0, 0.0}, res.preview));
     EXPECT_GE(pointsNearSegment(res.preview, {-15.0, 12.0}, {15.0, 12.0}, 1e-5).size(), 2U);
@@ -304,7 +481,10 @@ TEST_F(SketchObjectTest, smoothEnvelopeConstructionGeometryIgnored)
     const int c = getObject()->addGeometry(&constructionCircle, true);
     const auto res = computeSmoothEnvelope(*getObject(), {circle}, 2.0, 1.0);
     ASSERT_TRUE(res.ok) << res.error;
-    EXPECT_EQ(res.generated.size(), 1U);
+    ASSERT_EQ(res.generated.size(), 1U);
+    ASSERT_TRUE(res.generated.front()->is<Part::GeomCircle>());
+    const auto* circleGeo = static_cast<const Part::GeomCircle*>(res.generated.front().get());
+    EXPECT_NEAR(circleGeo->getRadius(), 7.0, 1e-5);
     (void)c;
 }
 
@@ -347,4 +527,33 @@ TEST_F(SketchObjectTest, smoothEnvelopeRejectsInvalidParameters)
     EXPECT_FALSE(computeSmoothEnvelope(*getObject(), {circle}, 0.0, 1.0).ok);
     EXPECT_FALSE(computeSmoothEnvelope(*getObject(), {circle}, 2.0, -1.0).ok);
     EXPECT_FALSE(computeSmoothEnvelope(*getObject(), {}, 2.0, 1.0).ok);
+}
+
+TEST_F(SketchObjectTest, smoothEnvelopeRejectsEllipseGeometry)
+{
+    const int circle = addCircle(*getObject(), 0.0, 0.0, 5.0);
+    Part::GeomEllipse ellipse;
+    setupEllipse(ellipse);
+    getObject()->addGeometry(&ellipse);
+    const auto res = computeSmoothEnvelope(*getObject(), {circle}, 2.0, 1.0);
+    EXPECT_FALSE(res.ok);
+    EXPECT_TRUE(res.generated.empty());
+    EXPECT_NE(
+        res.error.find("Only lines, circles, and circular arcs are supported"),
+        std::string::npos
+    ) << res.error;
+}
+
+TEST_F(SketchObjectTest, smoothEnvelopeRejectsBSplineGeometry)
+{
+    const int circle = addCircle(*getObject(), 0.0, 0.0, 5.0);
+    auto spline = createTypicalNonPeriodicBSpline();
+    getObject()->addGeometry(spline.get());
+    const auto res = computeSmoothEnvelope(*getObject(), {circle}, 2.0, 1.0);
+    EXPECT_FALSE(res.ok);
+    EXPECT_TRUE(res.generated.empty());
+    EXPECT_NE(
+        res.error.find("Only lines, circles, and circular arcs are supported"),
+        std::string::npos
+    ) << res.error;
 }

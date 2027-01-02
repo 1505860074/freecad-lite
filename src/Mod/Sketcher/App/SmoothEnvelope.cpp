@@ -10,19 +10,47 @@
 #include <functional>
 #include <limits>
 #include <map>
+#include <memory>
 #include <numeric>
 #include <queue>
 #include <set>
 #include <sstream>
+#include <string>
 #include <utility>
+#include <vector>
 
-#include <GeomAPI_Interpolate.hxx>
+#include <BRepAdaptor_Curve.hxx>
+#include <BRepBuilderAPI_MakeEdge.hxx>
+#include <BRepBuilderAPI_MakeFace.hxx>
+#include <BRepBuilderAPI_MakeVertex.hxx>
+#include <BRepBuilderAPI_MakeWire.hxx>
+#include <BRepClass_FaceClassifier.hxx>
+#include <BRepExtrema_DistShapeShape.hxx>
+#include <BRepGProp.hxx>
+#include <BRepTools.hxx>
+#include <GProp_GProps.hxx>
+#include <GeomAbs_CurveType.hxx>
+#include <Geom_Circle.hxx>
+#include <Geom_TrimmedCurve.hxx>
+#include <Precision.hxx>
 #include <Standard_Failure.hxx>
-#include <TColgp_HArray1OfPnt.hxx>
-
-#include <clipper2/clipper.h>
+#include <Standard_Handle.hxx>
+#include <TopAbs_State.hxx>
+#include <TopExp_Explorer.hxx>
+#include <TopoDS.hxx>
+#include <TopoDS_Edge.hxx>
+#include <TopoDS_Face.hxx>
+#include <TopoDS_Shape.hxx>
+#include <TopoDS_Wire.hxx>
+#include <gp.hxx>
+#include <gp_Ax2.hxx>
+#include <gp_Circ.hxx>
+#include <gp_Dir.hxx>
+#include <gp_Pln.hxx>
+#include <gp_Pnt.hxx>
 
 #include <Mod/Part/App/Geometry.h>
+#include <Mod/Part/App/TopoShape.h>
 
 #include "GeometryFacade.h"
 #include "SketchObject.h"
@@ -33,9 +61,19 @@ namespace Sketcher
 namespace
 {
 
-using namespace Clipper2Lib;
+constexpr double kPi = 3.141592653589793238462643383279502884;
+constexpr double kTwoPi = 2.0 * kPi;
 
-constexpr int kClipperPrecision = 6;
+const char* const kUnsupportedInputError =
+    "Only lines, circles, and circular arcs are supported; other curve types are not "
+    "accepted.";
+const char* const kUnsupportedOutputError =
+    "Internal error: generated geometry contains an unsupported curve type.";
+const char* const kGeomOperationError =
+    "Internal error: geometric operation failed while building the contour.";
+
+// ---------------------------------------------------------------------------
+// Small 2D helpers
 
 struct V2
 {
@@ -112,36 +150,17 @@ inline bool near(const V2& a, const V2& b, double tol)
 {
     return dist2(a, b) <= tol * tol;
 }
+inline double normalizeAngle(double a)
+{
+    double r = std::fmod(a, kTwoPi);
+    if (r < 0.0) {
+        r += kTwoPi;
+    }
+    return r;
+}
 
 using VPath = std::vector<V2>;
 using VPaths = std::vector<VPath>;
-
-inline PointD toPoint(const V2& p)
-{
-    return PointD(p.x, p.y);
-}
-inline V2 fromPoint(const PointD& p)
-{
-    return {p.x, p.y};
-}
-inline PathD toPathD(const VPath& path)
-{
-    PathD out;
-    out.reserve(path.size());
-    for (const auto& p : path) {
-        out.emplace_back(p.x, p.y);
-    }
-    return out;
-}
-inline PathsD toPathsD(const VPaths& paths)
-{
-    PathsD out;
-    out.reserve(paths.size());
-    for (const auto& path : paths) {
-        out.push_back(toPathD(path));
-    }
-    return out;
-}
 
 void removeConsecutiveDuplicates(VPath& path, double eps = 1e-9)
 {
@@ -167,24 +186,6 @@ VPath sanitizePath(VPath path, bool closed)
     return path;
 }
 
-VPaths pathsFromClipper(const PathsD& paths, bool closed = true)
-{
-    VPaths out;
-    out.reserve(paths.size());
-    for (const auto& path : paths) {
-        VPath p;
-        p.reserve(path.size());
-        for (const auto& pt : path) {
-            p.push_back(fromPoint(pt));
-        }
-        p = sanitizePath(std::move(p), closed);
-        if (p.size() >= 2) {
-            out.push_back(std::move(p));
-        }
-    }
-    return out;
-}
-
 double signedArea(const VPath& path)
 {
     if (path.size() < 3) {
@@ -204,18 +205,6 @@ void ensureCCW(VPath& path)
     if (signedArea(path) < 0.0) {
         std::reverse(path.begin(), path.end());
     }
-}
-
-double polylineLength(const VPath& path, bool closed = false)
-{
-    double len = 0.0;
-    for (std::size_t i = 0; i + 1 < path.size(); ++i) {
-        len += dist(path[i], path[i + 1]);
-    }
-    if (closed && path.size() > 1) {
-        len += dist(path.back(), path.front());
-    }
-    return len;
 }
 
 struct ClosestPoint
@@ -312,22 +301,6 @@ double pointSegmentDistance(const V2& p, const V2& a, const V2& b)
     return closestOnSegment(p, a, b).distance;
 }
 
-double pointPolylineDistance(const V2& p, const VPath& path, bool closed)
-{
-    if (path.empty()) {
-        return std::numeric_limits<double>::infinity();
-    }
-    if (path.size() == 1) {
-        return dist(p, path[0]);
-    }
-    double best = std::numeric_limits<double>::infinity();
-    const std::size_t nseg = closed ? path.size() : path.size() - 1;
-    for (std::size_t i = 0; i < nseg; ++i) {
-        best = std::min(best, pointSegmentDistance(p, path[i], path[(i + 1) % path.size()]));
-    }
-    return best;
-}
-
 double segmentSegmentDistance(const V2& a, const V2& b, const V2& c, const V2& d)
 {
     if (segmentsIntersect(a, b, c, d, 1e-12)) {
@@ -388,272 +361,1252 @@ PointLoc locatePointInPath(const V2& p, const VPath& poly, double tol = 1e-8)
     return inside ? PointLoc::Inside : PointLoc::Outside;
 }
 
-PointLoc locatePointInPaths(const V2& p, const VPaths& paths, double tol = 1e-8)
-{
-    for (const auto& path : paths) {
-        PointLoc l = locatePointInPath(p, path, tol);
-        if (l != PointLoc::Outside) {
-            return l;
-        }
-    }
-    return PointLoc::Outside;
-}
-
-VPaths keepOuterPaths(const VPaths& paths, double areaEps)
-{
-    VPaths out;
-    for (const auto& raw : paths) {
-        VPath p = sanitizePath(raw, true);
-        if (p.size() >= 3 && signedArea(p) > areaEps) {
-            out.push_back(std::move(p));
-        }
-    }
-    return out;
-}
-
 // ---------------------------------------------------------------------------
-// Clipper wrappers
+// Exact primitive representation
 
-VPaths clipperUnion(const VPaths& inputs, double areaEps)
+struct Primitive
 {
-    VPaths filtered;
-    for (const auto& raw : inputs) {
-        VPath p = sanitizePath(raw, true);
-        if (p.size() < 3) {
-            continue;
-        }
-        ensureCCW(p);
-        if (signedArea(p) > areaEps) {
-            filtered.push_back(std::move(p));
-        }
-    }
-    if (filtered.empty()) {
-        return {};
-    }
-    PathsD result = Union(toPathsD(filtered), FillRule::NonZero, kClipperPrecision);
-    return keepOuterPaths(pathsFromClipper(result), areaEps);
+    enum class Kind
+    {
+        Line,
+        Arc,
+        Circle
+    };
+
+    Kind kind = Kind::Line;
+    // Line endpoints (traversal reference direction p0 -> p1).
+    V2 p0;
+    V2 p1;
+    // Circle / arc data. Circle parameter starts at angle 0, CCW.
+    V2 center;
+    double radius = 0.0;
+    // Canonical CCW arc range [a0, a1], a1 > a0 and a1 - a0 < 2*pi.
+    double a0 = 0.0;
+    double a1 = 0.0;
+};
+
+inline V2 arcPoint(const V2& center, double radius, double angle)
+{
+    return {center.x + radius * std::cos(angle), center.y + radius * std::sin(angle)};
 }
 
-VPaths clipperDifference(const VPaths& subject, const VPaths& clips, double areaEps)
+inline V2 arcPoint(const Primitive& prim, double angle)
 {
-    VPaths subj;
-    for (const auto& raw : subject) {
-        VPath p = sanitizePath(raw, true);
-        if (p.size() >= 3) {
-            ensureCCW(p);
-            if (signedArea(p) > areaEps) {
-                subj.push_back(std::move(p));
-            }
-        }
-    }
-    VPaths clp;
-    for (const auto& raw : clips) {
-        VPath p = sanitizePath(raw, true);
-        if (p.size() < 3) {
-            continue;
-        }
-        ensureCCW(p);
-        if (signedArea(p) > areaEps) {
-            clp.push_back(std::move(p));
-        }
-    }
-    if (subj.empty() || clp.empty()) {
-        return subj;
-    }
-    PathsD result =
-        Difference(toPathsD(subj), toPathsD(clp), FillRule::NonZero, kClipperPrecision);
-    return keepOuterPaths(pathsFromClipper(result), areaEps);
+    return arcPoint(prim.center, prim.radius, angle);
 }
 
-VPaths clipperOffsetClosed(const VPath& rawPath, double delta, double arcTol)
+struct OrientedPrimitive
 {
-    VPath path = sanitizePath(rawPath, true);
-    if (path.size() < 3 || std::abs(delta) < 1e-12) {
-        return {};
+    Primitive prim;
+    // For lines: true traverses p0 -> p1, false p1 -> p0.
+    // For arcs: true traverses canonical CCW a0 -> a1, false CW a1 -> a0.
+    bool forward = true;
+
+    V2 start() const
+    {
+        if (prim.kind == Primitive::Kind::Line) {
+            return forward ? prim.p0 : prim.p1;
+        }
+        return forward ? arcPoint(prim, prim.a0) : arcPoint(prim, prim.a1);
     }
-    ensureCCW(path);
-    PathsD input {toPathD(path)};
-    PathsD result = InflatePaths(
-        input,
-        delta,
-        JoinType::Round,
-        EndType::Polygon,
-        2.0,
-        kClipperPrecision,
-        arcTol
-    );
-    return keepOuterPaths(pathsFromClipper(result), 1e-12);
+
+    V2 end() const
+    {
+        if (prim.kind == Primitive::Kind::Line) {
+            return forward ? prim.p1 : prim.p0;
+        }
+        return forward ? arcPoint(prim, prim.a1) : arcPoint(prim, prim.a0);
+    }
+
+    V2 startTangent() const
+    {
+        if (prim.kind == Primitive::Kind::Line) {
+            V2 d = normalized(prim.p1 - prim.p0);
+            return forward ? d : -d;
+        }
+        const double a = forward ? prim.a0 : prim.a1;
+        const V2 t {-std::sin(a), std::cos(a)};
+        return forward ? t : -t;
+    }
+
+    V2 endTangent() const
+    {
+        if (prim.kind == Primitive::Kind::Line) {
+            return startTangent();
+        }
+        const double a = forward ? prim.a1 : prim.a0;
+        const V2 t {-std::sin(a), std::cos(a)};
+        return forward ? t : -t;
+    }
+
+    double length() const
+    {
+        if (prim.kind == Primitive::Kind::Line) {
+            return dist(prim.p0, prim.p1);
+        }
+        if (prim.kind == Primitive::Kind::Arc) {
+            return prim.radius * (prim.a1 - prim.a0);
+        }
+        return kTwoPi * prim.radius;
+    }
+
+    void reverse()
+    {
+        if (prim.kind != Primitive::Kind::Circle) {
+            forward = !forward;
+        }
+    }
+};
+
+double pointDistanceToPrimitive(const V2& p, const Primitive& prim)
+{
+    if (prim.kind == Primitive::Kind::Line) {
+        return pointSegmentDistance(p, prim.p0, prim.p1);
+    }
+    if (prim.kind == Primitive::Kind::Circle) {
+        return std::abs(dist(p, prim.center) - prim.radius);
+    }
+    const double d = dist(p, prim.center);
+    const double ang = std::atan2(p.y - prim.center.y, p.x - prim.center.x);
+    const double delta = normalizeAngle(ang - prim.a0);
+    const double span = prim.a1 - prim.a0;
+    if (delta <= span + 1e-12) {
+        return std::abs(d - prim.radius);
+    }
+    const V2 a = arcPoint(prim, prim.a0);
+    const V2 b = arcPoint(prim, prim.a1);
+    return std::min(dist(p, a), dist(p, b));
 }
 
-VPaths clipperOffsetOpen(const VPaths& rawPaths, double delta, double arcTol)
+int arcSampleCount(double radius, double angleSpan, double tol)
 {
-    if (rawPaths.empty() || delta <= 1e-12) {
-        return {};
+    if (angleSpan <= 1e-12 || radius <= 1e-12) {
+        return 2;
     }
-    VPaths input;
-    for (const auto& raw : rawPaths) {
-        VPath p;
-        for (const auto& pt : raw) {
-            if (p.empty() || !near(p.back(), pt, 1e-10)) {
-                p.push_back(pt);
-            }
-        }
-        if (p.size() >= 2) {
-            input.push_back(std::move(p));
-        }
+    double ratio = 1.0 - tol / radius;
+    ratio = std::clamp(ratio, -1.0, 1.0);
+    double step = 2.0 * std::acos(ratio);
+    if (!(step > 1e-3) || !std::isfinite(step)) {
+        step = kPi / 36.0;
     }
-    if (input.empty()) {
-        return {};
-    }
-    PathsD result = InflatePaths(
-        toPathsD(input),
-        delta,
-        JoinType::Round,
-        EndType::Round,
-        2.0,
-        kClipperPrecision,
-        arcTol
-    );
-    return keepOuterPaths(pathsFromClipper(result, true), 1e-12);
+    step = std::clamp(step, 1e-3, kPi / 18.0);
+    const int count = static_cast<int>(std::ceil(angleSpan / step));
+    return std::clamp(count, 2, 512);
 }
 
-// ---------------------------------------------------------------------------
-// Polyline simplification
-
-VPath simplifyOpen(const VPath& pts, double tolerance)
+VPath sampleOrientedPrimitive(const OrientedPrimitive& op, double tol)
 {
-    if (pts.size() <= 2) {
-        return pts;
-    }
     VPath out;
-    out.reserve(pts.size());
-
-    std::vector<std::pair<std::size_t, std::size_t>> stack;
-    stack.emplace_back(0, pts.size() - 1);
-    std::vector<bool> keep(pts.size(), false);
-    keep.front() = true;
-    keep.back() = true;
-
-    while (!stack.empty()) {
-        auto [first, last] = stack.back();
-        stack.pop_back();
-        double maxD = -1.0;
-        std::size_t maxIdx = first;
-        for (std::size_t i = first + 1; i < last; ++i) {
-            const double d = pointSegmentDistance(pts[i], pts[first], pts[last]);
-            if (d > maxD) {
-                maxD = d;
-                maxIdx = i;
-            }
-        }
-        if (maxD > tolerance && maxIdx > first && maxIdx < last) {
-            keep[maxIdx] = true;
-            stack.emplace_back(first, maxIdx);
-            stack.emplace_back(maxIdx, last);
-        }
+    if (op.prim.kind == Primitive::Kind::Line) {
+        out.push_back(op.start());
+        out.push_back(op.end());
+        return out;
     }
-    for (std::size_t i = 0; i < keep.size(); ++i) {
-        if (keep[i]) {
-            out.push_back(pts[i]);
+    if (op.prim.kind == Primitive::Kind::Circle) {
+        const int n = std::clamp(arcSampleCount(op.prim.radius, kTwoPi, tol), 48, 512);
+        out.reserve(static_cast<std::size_t>(n));
+        for (int i = 0; i < n; ++i) {
+            const double a = kTwoPi * static_cast<double>(i) / static_cast<double>(n);
+            out.push_back(arcPoint(op.prim, a));
+        }
+        return out;
+    }
+    const double span = op.prim.a1 - op.prim.a0;
+    const int n = arcSampleCount(op.prim.radius, span, tol);
+    out.reserve(static_cast<std::size_t>(n) + 1);
+    for (int i = 0; i <= n; ++i) {
+        const double t = static_cast<double>(i) / static_cast<double>(n);
+        const double a = op.forward ? op.prim.a0 + span * t : op.prim.a1 - span * t;
+        out.push_back(arcPoint(op.prim, a));
+    }
+    return out;
+}
+
+VPath sampleOrientedPrimitives(
+    const std::vector<OrientedPrimitive>& prims,
+    double tol,
+    double joinTol = 1e-8
+)
+{
+    VPath out;
+    for (const auto& op : prims) {
+        VPath pts = sampleOrientedPrimitive(op, tol);
+        for (const auto& p : pts) {
+            if (out.empty() || !near(out.back(), p, joinTol)) {
+                out.push_back(p);
+            }
         }
     }
     return out;
 }
 
-VPath simplifyClosed(VPath path, double tolerance, std::size_t maxPoints)
+// ---------------------------------------------------------------------------
+// Exact OCCT helpers
+
+gp_Pnt toPnt(const V2& p)
 {
-    path = sanitizePath(std::move(path), true);
-    if (path.size() <= 4) {
-        return path;
+    return gp_Pnt(p.x, p.y, 0.0);
+}
+
+gp_Circ makeGpCircle(const V2& center, double radius)
+{
+    gp_Ax2 axis(gp_Pnt(center.x, center.y, 0.0), gp_Dir(0.0, 0.0, 1.0), gp_Dir(1.0, 0.0, 0.0));
+    return gp_Circ(axis, radius);
+}
+
+bool makeLineEdge(const V2& a, const V2& b, TopoDS_Edge& out, std::string& error)
+{
+    try {
+        if (dist(a, b) <= 1e-12) {
+            error = "Generated contour is degenerate.";
+            return false;
+        }
+        BRepBuilderAPI_MakeEdge mk(toPnt(a), toPnt(b));
+        if (!mk.IsDone()) {
+            error = kGeomOperationError;
+            return false;
+        }
+        out = mk.Edge();
+        return true;
+    }
+    catch (...) {
+        error = kGeomOperationError;
+        return false;
+    }
+}
+
+bool makeArcEdge(
+    const V2& center,
+    double radius,
+    double a0,
+    double a1,
+    bool reverse,
+    TopoDS_Edge& out,
+    std::string& error
+)
+{
+    try {
+        if (!(radius > 1e-12) || !(a1 > a0 + 1e-12)) {
+            error = "Generated contour is degenerate.";
+            return false;
+        }
+        BRepBuilderAPI_MakeEdge mk(makeGpCircle(center, radius), a0, a1);
+        if (!mk.IsDone()) {
+            error = kGeomOperationError;
+            return false;
+        }
+        TopoDS_Edge edge = mk.Edge();
+        if (reverse) {
+            edge = TopoDS::Edge(edge.Reversed());
+        }
+        out = edge;
+        return true;
+    }
+    catch (...) {
+        error = kGeomOperationError;
+        return false;
+    }
+}
+
+bool makeCircleEdge(const V2& center, double radius, TopoDS_Edge& out, std::string& error)
+{
+    try {
+        if (!(radius > 1e-12)) {
+            error = "Generated contour is degenerate.";
+            return false;
+        }
+        BRepBuilderAPI_MakeEdge mk(makeGpCircle(center, radius));
+        if (!mk.IsDone()) {
+            error = kGeomOperationError;
+            return false;
+        }
+        out = mk.Edge();
+        return true;
+    }
+    catch (...) {
+        error = kGeomOperationError;
+        return false;
+    }
+}
+
+bool makeWireFromEdges(
+    const std::vector<TopoDS_Edge>& edges,
+    TopoDS_Wire& out,
+    std::string& error
+)
+{
+    try {
+        if (edges.empty()) {
+            error = "Generated contour is degenerate.";
+            return false;
+        }
+        BRepBuilderAPI_MakeWire mk;
+        for (const auto& e : edges) {
+            mk.Add(e);
+        }
+        if (!mk.IsDone()) {
+            error = "Generated contour is degenerate.";
+            return false;
+        }
+        out = mk.Wire();
+        return true;
+    }
+    catch (...) {
+        error = kGeomOperationError;
+        return false;
+    }
+}
+
+bool makeFaceFromWire(const TopoDS_Wire& wire, TopoDS_Face& out, std::string& error)
+{
+    try {
+        BRepBuilderAPI_MakeFace mk(gp::XOY(), wire, Standard_True);
+        if (!mk.IsDone()) {
+            error = "Generated contour is degenerate.";
+            return false;
+        }
+        out = mk.Face();
+        return true;
+    }
+    catch (...) {
+        error = kGeomOperationError;
+        return false;
+    }
+}
+
+bool makeCircleFace(const V2& center, double radius, TopoDS_Face& out, std::string& error)
+{
+    TopoDS_Edge edge;
+    if (!makeCircleEdge(center, radius, edge, error)) {
+        return false;
+    }
+    TopoDS_Wire wire;
+    if (!makeWireFromEdges({edge}, wire, error)) {
+        return false;
+    }
+    return makeFaceFromWire(wire, out, error);
+}
+
+bool makePolygonFace(std::vector<V2> pts, TopoDS_Face& out, std::string& error)
+{
+    if (pts.size() > 1 && near(pts.front(), pts.back(), 1e-10)) {
+        pts.pop_back();
+    }
+    VPath clean;
+    clean.reserve(pts.size());
+    for (const auto& p : pts) {
+        if (clean.empty() || !near(clean.back(), p, 1e-10)) {
+            clean.push_back(p);
+        }
+    }
+    if (clean.size() > 1 && near(clean.front(), clean.back(), 1e-10)) {
+        clean.pop_back();
+    }
+    if (clean.size() < 3) {
+        error = "Generated contour is degenerate.";
+        return false;
+    }
+    if (signedArea(clean) < 0.0) {
+        std::reverse(clean.begin(), clean.end());
+    }
+    std::vector<TopoDS_Edge> edges;
+    edges.reserve(clean.size());
+    for (std::size_t i = 0; i < clean.size(); ++i) {
+        TopoDS_Edge edge;
+        if (!makeLineEdge(clean[i], clean[(i + 1) % clean.size()], edge, error)) {
+            return false;
+        }
+        edges.push_back(edge);
+    }
+    TopoDS_Wire wire;
+    if (!makeWireFromEdges(edges, wire, error)) {
+        return false;
+    }
+    return makeFaceFromWire(wire, out, error);
+}
+
+// Builds a circular sector/annular sector between radii rIn and rOut over the
+// canonical CCW angular interval [a0, a1].
+bool makeAnnularSectorFace(
+    const V2& center,
+    double rIn,
+    double rOut,
+    double a0,
+    double a1,
+    TopoDS_Face& out,
+    std::string& error
+)
+{
+    if (!(rOut > 1e-12) || rIn < -1e-12 || a1 <= a0 + 1e-12) {
+        error = "Generated contour is degenerate.";
+        return false;
+    }
+    rIn = std::max(0.0, rIn);
+    if (rIn > rOut - 1e-12) {
+        error = "Generated contour is degenerate.";
+        return false;
+    }
+    if (a1 - a0 >= kTwoPi - 1e-9) {
+        if (rIn <= 1e-12) {
+            return makeCircleFace(center, rOut, out, error);
+        }
+        error = kGeomOperationError;
+        return false;
     }
 
-    double tol = tolerance;
-    for (int attempt = 0; attempt < 12; ++attempt) {
-        const std::size_t n = path.size();
-        // Pick two well separated vertices by farthest point probing.
-        std::size_t ia = 0;
-        double best = -1.0;
-        for (std::size_t i = 0; i < n; ++i) {
-            const double d = dist2(path[0], path[i]);
-            if (d > best) {
-                best = d;
-                ia = i;
+    std::vector<TopoDS_Edge> edges;
+    TopoDS_Edge outer;
+    if (!makeArcEdge(center, rOut, a0, a1, false, outer, error)) {
+        return false;
+    }
+    edges.push_back(outer);
+    const V2 outerEnd = arcPoint(center, rOut, a1);
+    const V2 outerStart = arcPoint(center, rOut, a0);
+    if (rIn <= 1e-12) {
+        TopoDS_Edge l1;
+        TopoDS_Edge l2;
+        if (!makeLineEdge(outerEnd, center, l1, error)
+            || !makeLineEdge(center, outerStart, l2, error)) {
+            return false;
+        }
+        edges.push_back(l1);
+        edges.push_back(l2);
+    }
+    else {
+        const V2 innerEnd = arcPoint(center, rIn, a1);
+        const V2 innerStart = arcPoint(center, rIn, a0);
+        TopoDS_Edge radialEnd;
+        TopoDS_Edge inner;
+        TopoDS_Edge radialStart;
+        if (!makeLineEdge(outerEnd, innerEnd, radialEnd, error)
+            || !makeArcEdge(center, rIn, a0, a1, true, inner, error)
+            || !makeLineEdge(innerStart, outerStart, radialStart, error)) {
+            return false;
+        }
+        edges.push_back(radialEnd);
+        edges.push_back(inner);
+        edges.push_back(radialStart);
+    }
+    TopoDS_Wire wire;
+    if (!makeWireFromEdges(edges, wire, error)) {
+        return false;
+    }
+    return makeFaceFromWire(wire, out, error);
+}
+
+// Builds one side of an oriented arc sweep. For an arc, the left side is
+// inward when traversing CCW and outward when traversing CW.
+bool appendArcSweepFaces(
+    const Primitive& prim,
+    bool forward,
+    bool leftSide,
+    double width,
+    double diag,
+    std::vector<TopoDS_Face>& out,
+    std::string& error
+)
+{
+    const double r = prim.radius;
+    const double a0 = prim.a0;
+    const double a1 = prim.a1;
+    const bool inward = (leftSide == forward);
+    auto addSector = [&](double rIn, double rOut, double s0, double s1) -> bool {
+        if (s1 - s0 <= 1e-12 || rOut - rIn <= 1e-12) {
+            return true;
+        }
+        const double span = s1 - s0;
+        if (span > kTwoPi + 1e-9) {
+            // Split unusually wide sweep sectors.
+            const double mid0 = s0 + 0.5 * span;
+            const double mid1 = s1 - 0.5 * span;
+            TopoDS_Face f0;
+            TopoDS_Face f1;
+            if (!makeAnnularSectorFace(prim.center, rIn, rOut, s0, mid0, f0, error)
+                || !makeAnnularSectorFace(prim.center, rIn, rOut, mid1, s1, f1, error)) {
+                return false;
+            }
+            out.push_back(f0);
+            out.push_back(f1);
+            return true;
+        }
+        TopoDS_Face face;
+        if (!makeAnnularSectorFace(prim.center, rIn, rOut, s0, s1, face, error)) {
+            return false;
+        }
+        out.push_back(face);
+        return true;
+    };
+
+    if (!inward) {
+        return addSector(r, r + width, a0, a1);
+    }
+
+    const double low = r - width;
+    if (low >= -1e-12) {
+        return addSector(std::max(0.0, low), r, a0, a1);
+    }
+    // The inward offset crosses the centre. The sweep is the union of the
+    // disk sector up to the arc and the opposite sector at the remaining
+    // distance.
+    if (!addSector(0.0, r, a0, a1)) {
+        return false;
+    }
+    return addSector(0.0, -low, a0 + kPi, a1 + kPi);
+}
+
+bool appendLineSweepFace(
+    const V2& a,
+    const V2& b,
+    bool leftSide,
+    double width,
+    std::vector<TopoDS_Face>& out,
+    std::string& error
+)
+{
+    if (dist(a, b) <= 1e-12 || width <= 1e-12) {
+        return true;
+    }
+    const V2 dir = normalized(b - a);
+    const V2 n = leftSide ? leftNormal(dir) : rightNormal(dir);
+    const std::vector<V2> pts {a, b, b + n * width, a + n * width};
+    TopoDS_Face face;
+    if (!makePolygonFace(pts, face, error)) {
+        return false;
+    }
+    out.push_back(face);
+    return true;
+}
+
+// ---------------------------------------------------------------------------
+// Contour extraction and exact face construction
+
+struct ContourSegment
+{
+    bool isArc = false;
+    bool fullCircle = false;
+    bool forward = true;
+    bool isGuide = false;
+
+    // Line geometry uses start/end (and p0/p1 are kept in sync).
+    V2 p0;
+    V2 p1;
+    // Arc geometry.
+    V2 center;
+    double radius = 0.0;
+    double a0 = 0.0;
+    double a1 = 0.0;
+
+    // Exact traversal endpoints for this segment.
+    V2 start;
+    V2 end;
+
+    double length() const
+    {
+        if (fullCircle) {
+            return kTwoPi * radius;
+        }
+        if (isArc) {
+            return radius * (a1 - a0);
+        }
+        return dist(start, end);
+    }
+
+    void reverse()
+    {
+        if (fullCircle) {
+            return;
+        }
+        if (isArc) {
+            forward = !forward;
+        }
+        else {
+            std::swap(p0, p1);
+        }
+        std::swap(start, end);
+    }
+};
+
+struct Contour
+{
+    std::vector<ContourSegment> segs;
+    bool singleCircle = false;
+};
+
+struct EdgeGeom
+{
+    bool fullCircle = false;
+    bool isArc = false;
+    V2 p0;
+    V2 p1;
+    V2 center;
+    double radius = 0.0;
+    double a0 = 0.0;
+    double a1 = 0.0;
+};
+
+bool canonicalArcFromPoints(
+    const V2& center,
+    const V2& p0,
+    const V2& p1,
+    const V2& pm,
+    double& a0,
+    double& a1
+)
+{
+    const double ang0 = normalizeAngle(std::atan2(p0.y - center.y, p0.x - center.x));
+    const double ang1 = normalizeAngle(std::atan2(p1.y - center.y, p1.x - center.x));
+    const double angm = normalizeAngle(std::atan2(pm.y - center.y, pm.x - center.x));
+    const double span = normalizeAngle(ang1 - ang0);
+    const double midSpan = normalizeAngle(angm - ang0);
+    if (span <= 1e-10) {
+        return false;
+    }
+    if (midSpan <= span + 1e-8) {
+        a0 = ang0;
+        a1 = ang0 + span;
+    }
+    else {
+        const double comp = kTwoPi - span;
+        if (comp <= 1e-10) {
+            return false;
+        }
+        a0 = ang1;
+        a1 = ang1 + comp;
+    }
+    return a1 > a0 + 1e-10;
+}
+
+bool edgeToGeom(
+    const TopoDS_Edge& edge,
+    double diag,
+    EdgeGeom& out,
+    bool& keep,
+    std::string& error
+)
+{
+    keep = true;
+    try {
+        BRepAdaptor_Curve curve(edge);
+        const GeomAbs_CurveType type = curve.GetType();
+        const double u0 = curve.FirstParameter();
+        const double u1 = curve.LastParameter();
+        if (!std::isfinite(u0) || !std::isfinite(u1)) {
+            error = "Generated contour is degenerate.";
+            return false;
+        }
+        const double mergeTol = std::max(1e-5, diag * 1e-7);
+        if (type == GeomAbs_Line) {
+            const gp_Pnt pa = curve.Value(u0);
+            const gp_Pnt pb = curve.Value(u1);
+            const V2 a {pa.X(), pa.Y()};
+            const V2 b {pb.X(), pb.Y()};
+            if (dist(a, b) <= std::max(1e-9, diag * 1e-11)) {
+                keep = false;
+                return true;
+            }
+            out = EdgeGeom {};
+            out.isArc = false;
+            out.fullCircle = false;
+            out.p0 = a;
+            out.p1 = b;
+            return true;
+        }
+        if (type == GeomAbs_Circle) {
+            const gp_Circ circ = curve.Circle();
+            const gp_Pnt c = circ.Location();
+            const V2 center {c.X(), c.Y()};
+            const double radius = circ.Radius();
+            if (!std::isfinite(radius) || radius <= 1e-12) {
+                error = "Generated contour is degenerate.";
+                return false;
+            }
+            const gp_Pnt pa = curve.Value(u0);
+            const gp_Pnt pb = curve.Value(u1);
+            const gp_Pnt pm = curve.Value(0.5 * (u0 + u1));
+            const V2 a {pa.X(), pa.Y()};
+            const V2 b {pb.X(), pb.Y()};
+            const V2 m {pm.X(), pm.Y()};
+            const double paramSpan = std::abs(u1 - u0);
+            const bool full = paramSpan >= kTwoPi - 1e-4
+                || (dist(a, b) <= mergeTol && paramSpan > kPi);
+            out = EdgeGeom {};
+            out.isArc = true;
+            out.center = center;
+            out.radius = radius;
+            if (full) {
+                out.fullCircle = true;
+                out.a0 = 0.0;
+                out.a1 = kTwoPi;
+                out.p0 = arcPoint(center, radius, 0.0);
+                out.p1 = out.p0;
+                return true;
+            }
+            double a0 = 0.0;
+            double a1 = 0.0;
+            if (!canonicalArcFromPoints(center, a, b, m, a0, a1)) {
+                keep = false;
+                return true;
+            }
+            if (radius * (a1 - a0) <= std::max(1e-9, diag * 1e-11)) {
+                keep = false;
+                return true;
+            }
+            out.fullCircle = false;
+            out.a0 = a0;
+            out.a1 = a1;
+            out.p0 = arcPoint(center, radius, a0);
+            out.p1 = arcPoint(center, radius, a1);
+            return true;
+        }
+        error = kUnsupportedOutputError;
+        return false;
+    }
+    catch (...) {
+        error = kGeomOperationError;
+        return false;
+    }
+}
+
+bool extractContourFromWire(
+    const TopoDS_Wire& wire,
+    double diag,
+    Contour& out,
+    std::string& error
+)
+{
+    out = Contour {};
+    std::vector<EdgeGeom> geoms;
+    try {
+        for (TopExp_Explorer exp(wire, TopAbs_EDGE); exp.More(); exp.Next()) {
+            const TopoDS_Edge edge = TopoDS::Edge(exp.Current());
+            EdgeGeom geom;
+            bool keep = true;
+            if (!edgeToGeom(edge, diag, geom, keep, error)) {
+                return false;
+            }
+            if (keep) {
+                geoms.push_back(geom);
             }
         }
-        std::size_t ib = ia;
-        best = -1.0;
-        for (std::size_t i = 0; i < n; ++i) {
-            const double d = dist2(path[ia], path[i]);
-            if (d > best) {
-                best = d;
-                ib = i;
+    }
+    catch (...) {
+        error = kGeomOperationError;
+        return false;
+    }
+    if (geoms.empty()) {
+        error = "Generated contour is degenerate.";
+        return false;
+    }
+    if (geoms.size() == 1 && geoms[0].fullCircle) {
+        out.singleCircle = true;
+        ContourSegment seg;
+        seg.isArc = true;
+        seg.fullCircle = true;
+        seg.forward = true;
+        seg.center = geoms[0].center;
+        seg.radius = geoms[0].radius;
+        seg.a0 = 0.0;
+        seg.a1 = kTwoPi;
+        seg.p0 = geoms[0].p0;
+        seg.p1 = geoms[0].p1;
+        seg.start = geoms[0].p0;
+        seg.end = geoms[0].p0;
+        out.segs.push_back(seg);
+        return true;
+    }
+    for (const auto& g : geoms) {
+        if (g.fullCircle) {
+            error = "Generated contour is degenerate.";
+            return false;
+        }
+    }
+
+    const double mergeTol = std::max(1e-5, diag * 1e-7);
+    std::vector<V2> vertices;
+    auto vertexId = [&](const V2& p) {
+        for (std::size_t i = 0; i < vertices.size(); ++i) {
+            if (dist(vertices[i], p) <= mergeTol) {
+                return static_cast<int>(i);
             }
         }
-        if (ia == ib) {
+        vertices.push_back(p);
+        return static_cast<int>(vertices.size() - 1);
+    };
+
+    struct TempEdge
+    {
+        EdgeGeom geom;
+        int a = -1;
+        int b = -1;
+    };
+    std::vector<TempEdge> edges;
+    edges.reserve(geoms.size());
+    for (const auto& g : geoms) {
+        const int a = vertexId(g.p0);
+        const int b = vertexId(g.p1);
+        if (a == b) {
+            continue;
+        }
+        edges.push_back({g, a, b});
+    }
+    if (edges.empty()) {
+        error = "Generated contour is degenerate.";
+        return false;
+    }
+    const int nvert = static_cast<int>(vertices.size());
+    std::vector<std::vector<int>> adjacency(static_cast<std::size_t>(nvert));
+    for (std::size_t i = 0; i < edges.size(); ++i) {
+        adjacency[static_cast<std::size_t>(edges[i].a)].push_back(static_cast<int>(i));
+        adjacency[static_cast<std::size_t>(edges[i].b)].push_back(static_cast<int>(i));
+    }
+    for (const auto& adj : adjacency) {
+        if (adj.size() != 2) {
+            error = "Generated contour is degenerate.";
+            return false;
+        }
+    }
+
+    const std::size_t edgeCount = edges.size();
+    std::vector<bool> used(edgeCount, false);
+    std::vector<ContourSegment> segs;
+    segs.reserve(edgeCount);
+    int currentVertex = edges[0].a;
+    int currentEdge = 0;
+    const int startVertex = currentVertex;
+    for (std::size_t step = 0; step < edgeCount; ++step) {
+        if (used[static_cast<std::size_t>(currentEdge)]) {
+            error = "Generated contour is degenerate.";
+            return false;
+        }
+        used[static_cast<std::size_t>(currentEdge)] = true;
+        const TempEdge& te = edges[static_cast<std::size_t>(currentEdge)];
+        const bool forward = (currentVertex == te.a);
+        const int nextVertex = forward ? te.b : te.a;
+
+        ContourSegment seg;
+        seg.isArc = te.geom.isArc;
+        seg.fullCircle = false;
+        seg.forward = true;
+        if (seg.isArc) {
+            seg.forward = forward;
+            seg.center = te.geom.center;
+            seg.radius = te.geom.radius;
+            seg.a0 = te.geom.a0;
+            seg.a1 = te.geom.a1;
+            seg.p0 = te.geom.p0;
+            seg.p1 = te.geom.p1;
+            seg.start = forward ? seg.p0 : seg.p1;
+            seg.end = forward ? seg.p1 : seg.p0;
+        }
+        else {
+            const V2 a = vertices[static_cast<std::size_t>(currentVertex)];
+            const V2 b = vertices[static_cast<std::size_t>(nextVertex)];
+            seg.p0 = a;
+            seg.p1 = b;
+            seg.start = a;
+            seg.end = b;
+        }
+        segs.push_back(seg);
+
+        currentVertex = nextVertex;
+        if (step + 1 == edgeCount) {
+            if (currentVertex != startVertex) {
+                error = "Generated contour is degenerate.";
+                return false;
+            }
             break;
         }
-
-        VPath chain1;
-        for (std::size_t i = ia;; i = (i + 1) % n) {
-            chain1.push_back(path[i]);
-            if (i == ib) {
+        int nextEdge = -1;
+        for (int e : adjacency[static_cast<std::size_t>(currentVertex)]) {
+            if (!used[static_cast<std::size_t>(e)]) {
+                nextEdge = e;
                 break;
             }
         }
-        VPath chain2;
-        for (std::size_t i = ib;; i = (i + 1) % n) {
-            chain2.push_back(path[i]);
-            if (i == ia) {
-                break;
-            }
+        if (nextEdge < 0) {
+            error = "Generated contour is degenerate.";
+            return false;
         }
-        VPath s1 = simplifyOpen(chain1, tol);
-        VPath s2 = simplifyOpen(chain2, tol);
-        VPath merged = s1;
-        for (std::size_t i = 1; i + 1 < s2.size(); ++i) {
-            merged.push_back(s2[i]);
-        }
-        removeConsecutiveDuplicates(merged);
-        if (merged.size() > 2 && near(merged.front(), merged.back(), 1e-9)) {
-            merged.pop_back();
-        }
-        if (merged.size() >= 4 && merged.size() <= maxPoints) {
-            return merged;
-        }
-        if (merged.size() < 4 && merged.size() >= 3) {
-            return merged;
-        }
-        tol *= 1.8;
+        currentEdge = nextEdge;
     }
 
-    // Last resort: uniformly resample the closed boundary.
-    path = sanitizePath(std::move(path), true);
-    VPath result;
-    const double total = polylineLength(path, true);
-    const std::size_t count = std::min<std::size_t>(maxPoints, std::max<std::size_t>(8, path.size()));
-    if (total <= 1e-12) {
-        return path;
-    }
-    double step = total / static_cast<double>(count);
-    double target = 0.0;
-    double acc = 0.0;
-    for (std::size_t i = 0; i < path.size() && result.size() < count; ++i) {
-        const V2& a = path[i];
-        const V2& b = path[(i + 1) % path.size()];
-        const double segLen = dist(a, b);
-        while (target <= acc + segLen && result.size() < count) {
-            const double t = segLen > 1e-15 ? (target - acc) / segLen : 0.0;
-            result.push_back(a + (b - a) * t);
-            target += step;
+    double area = 0.0;
+    for (const auto& seg : segs) {
+        if (seg.isArc) {
+            const double delta = seg.forward ? (seg.a1 - seg.a0) : -(seg.a1 - seg.a0);
+            area += 0.5
+                * (seg.center.x * (seg.end.y - seg.start.y)
+                   - seg.center.y * (seg.end.x - seg.start.x)
+                   + seg.radius * seg.radius * delta);
         }
-        acc += segLen;
+        else {
+            area += 0.5 * cross(seg.start, seg.end);
+        }
     }
-    removeConsecutiveDuplicates(result);
-    return result;
+    if (area < 0.0) {
+        std::reverse(segs.begin(), segs.end());
+        for (auto& seg : segs) {
+            seg.reverse();
+        }
+        area = -area;
+    }
+    if (std::abs(area) <= 1e-12) {
+        error = "Generated contour is degenerate.";
+        return false;
+    }
+    out.segs = std::move(segs);
+    return true;
+}
+
+bool buildFaceFromContour(const Contour& contour, TopoDS_Face& out, std::string& error)
+{
+    if (contour.segs.empty()) {
+        error = "Generated contour is degenerate.";
+        return false;
+    }
+    if (contour.singleCircle) {
+        const auto& seg = contour.segs.front();
+        return makeCircleFace(seg.center, seg.radius, out, error);
+    }
+    std::vector<TopoDS_Edge> edges;
+    edges.reserve(contour.segs.size());
+    for (const auto& seg : contour.segs) {
+        TopoDS_Edge edge;
+        if (seg.isArc) {
+            if (!makeArcEdge(seg.center, seg.radius, seg.a0, seg.a1, !seg.forward, edge, error)) {
+                return false;
+            }
+        }
+        else {
+            if (!makeLineEdge(seg.start, seg.end, edge, error)) {
+                return false;
+            }
+        }
+        edges.push_back(edge);
+    }
+    TopoDS_Wire wire;
+    if (!makeWireFromEdges(edges, wire, error)) {
+        return false;
+    }
+    return makeFaceFromWire(wire, out, error);
+}
+
+double distancePointToArcGeom(
+    const V2& center,
+    double radius,
+    double a0,
+    double a1,
+    const V2& p
+)
+{
+    const double d = dist(p, center);
+    const double ang = std::atan2(p.y - center.y, p.x - center.x);
+    const double delta = normalizeAngle(ang - a0);
+    if (delta <= (a1 - a0) + 1e-12) {
+        return std::abs(d - radius);
+    }
+    return std::min(dist(p, arcPoint(center, radius, a0)), dist(p, arcPoint(center, radius, a1)));
+}
+
+double distancePointToSegment(const ContourSegment& seg, const V2& p)
+{
+    if (seg.fullCircle) {
+        return std::abs(dist(p, seg.center) - seg.radius);
+    }
+    if (seg.isArc) {
+        return distancePointToArcGeom(seg.center, seg.radius, seg.a0, seg.a1, p);
+    }
+    return pointSegmentDistance(p, seg.start, seg.end);
+}
+
+struct Region
+{
+    std::vector<TopoDS_Face> faces;
+
+    bool empty() const
+    {
+        return faces.empty();
+    }
+    int size() const
+    {
+        return static_cast<int>(faces.size());
+    }
+};
+
+bool shapeToRegion(
+    const TopoDS_Shape& shape,
+    double diag,
+    Region& out,
+    std::string& error
+)
+{
+    out.faces.clear();
+    if (shape.IsNull()) {
+        return true;
+    }
+    TopoDS_Shape refined = shape;
+    try {
+        refined = Part::TopoShape(shape).removeSplitter();
+    }
+    catch (...) {
+        refined = shape;
+    }
+    if (refined.IsNull()) {
+        refined = shape;
+    }
+    try {
+        for (TopExp_Explorer exp(refined, TopAbs_FACE); exp.More(); exp.Next()) {
+            const TopoDS_Face face = TopoDS::Face(exp.Current());
+            GProp_GProps props;
+            BRepGProp::SurfaceProperties(face, props);
+            if (!(props.Mass() > 1e-10)) {
+                continue;
+            }
+            const TopoDS_Wire outer = BRepTools::OuterWire(face);
+            if (outer.IsNull()) {
+                continue;
+            }
+            Contour contour;
+            if (!extractContourFromWire(outer, diag, contour, error)) {
+                return false;
+            }
+            TopoDS_Face clean;
+            if (!buildFaceFromContour(contour, clean, error)) {
+                return false;
+            }
+            out.faces.push_back(clean);
+        }
+    }
+    catch (...) {
+        error = kGeomOperationError;
+        return false;
+    }
+    return true;
+}
+
+bool makeRegionFromFaces(
+    const std::vector<TopoDS_Face>& faces,
+    double diag,
+    Region& out,
+    std::string& error
+)
+{
+    out.faces.clear();
+    if (faces.empty()) {
+        return true;
+    }
+    TopoDS_Shape shape;
+    if (faces.size() == 1) {
+        shape = faces.front();
+    }
+    else {
+        try {
+            std::vector<TopoDS_Shape> tools;
+            tools.reserve(faces.size() - 1);
+            for (std::size_t i = 1; i < faces.size(); ++i) {
+                tools.push_back(faces[i]);
+            }
+            shape = Part::TopoShape(faces.front()).fuse(tools);
+        }
+        catch (...) {
+            error = kGeomOperationError;
+            return false;
+        }
+        if (shape.IsNull()) {
+            error = kGeomOperationError;
+            return false;
+        }
+    }
+    return shapeToRegion(shape, diag, out, error);
+}
+
+bool fuseRegions(
+    const Region& a,
+    const Region& b,
+    double diag,
+    Region& out,
+    std::string& error
+)
+{
+    if (a.empty()) {
+        out = b;
+        return true;
+    }
+    if (b.empty()) {
+        out = a;
+        return true;
+    }
+    std::vector<TopoDS_Face> faces;
+    faces.reserve(a.faces.size() + b.faces.size());
+    faces.insert(faces.end(), a.faces.begin(), a.faces.end());
+    faces.insert(faces.end(), b.faces.begin(), b.faces.end());
+    return makeRegionFromFaces(faces, diag, out, error);
+}
+
+bool cutRegion(
+    const Region& subject,
+    const Region& tool,
+    double diag,
+    Region& out,
+    std::string& error
+)
+{
+    out.faces.clear();
+    if (subject.empty() || tool.empty()) {
+        out = subject;
+        return true;
+    }
+    std::vector<TopoDS_Shape> tools;
+    tools.reserve(tool.faces.size());
+    for (const auto& face : tool.faces) {
+        tools.push_back(face);
+    }
+    for (const auto& face : subject.faces) {
+        TopoDS_Shape result;
+        try {
+            result = Part::TopoShape(face).cut(tools);
+        }
+        catch (...) {
+            error = kGeomOperationError;
+            return false;
+        }
+        if (result.IsNull()) {
+            continue;
+        }
+        Region part;
+        if (!shapeToRegion(result, diag, part, error)) {
+            return false;
+        }
+        for (auto& f : part.faces) {
+            out.faces.push_back(std::move(f));
+        }
+    }
+    return true;
+}
+
+bool offsetRegion(
+    const Region& input,
+    double delta,
+    double diag,
+    Region& out,
+    std::string& error
+)
+{
+    out.faces.clear();
+    if (input.empty()) {
+        return true;
+    }
+    if (std::abs(delta) <= 1e-12) {
+        out = input;
+        return true;
+    }
+    std::vector<TopoDS_Face> faces;
+    for (const auto& face : input.faces) {
+        Part::TopoShape offsetShape;
+        try {
+            offsetShape = Part::TopoShape(face).makeElementOffset2D(
+                delta,
+                Part::JoinType::arc,
+                Part::FillType::noFill,
+                Part::OpenResult::noOpenResult,
+                false
+            );
+        }
+        catch (...) {
+            error = kGeomOperationError;
+            return false;
+        }
+        if (offsetShape.isNull()) {
+            continue;
+        }
+        Region part;
+        if (!shapeToRegion(offsetShape.getShape(), diag, part, error)) {
+            return false;
+        }
+        for (auto& f : part.faces) {
+            faces.push_back(std::move(f));
+        }
+    }
+    if (faces.empty()) {
+        return true;
+    }
+    return makeRegionFromFaces(faces, diag, out, error);
+}
+
+bool applyClosing(
+    const Region& input,
+    double radius,
+    double diag,
+    Region& out,
+    std::string& error
+)
+{
+    if (radius <= 1e-10) {
+        out = input;
+        return true;
+    }
+    Region expanded;
+    if (!offsetRegion(input, radius, diag, expanded, error)) {
+        return false;
+    }
+    if (expanded.empty()) {
+        out.faces.clear();
+        return true;
+    }
+    Region closed;
+    if (!offsetRegion(expanded, -radius, diag, closed, error)) {
+        return false;
+    }
+    out = std::move(closed);
+    return true;
+}
+
+bool makeCapsuleFace(
+    const V2& a,
+    const V2& b,
+    double radius,
+    TopoDS_Face& out,
+    std::string& error
+)
+{
+    if (radius <= 1e-12) {
+        error = "Generated contour is degenerate.";
+        return false;
+    }
+    if (dist(a, b) <= 1e-12) {
+        return makeCircleFace(a, radius, out, error);
+    }
+    const V2 dir = normalized(b - a);
+    const V2 n = leftNormal(dir);
+    const double alpha = std::atan2(n.y, n.x);
+    const V2 p1 = a - n * radius;
+    const V2 p2 = b - n * radius;
+    const V2 p3 = b + n * radius;
+    const V2 p4 = a + n * radius;
+    std::vector<TopoDS_Edge> edges;
+    TopoDS_Edge e1;
+    TopoDS_Edge e2;
+    TopoDS_Edge e3;
+    TopoDS_Edge e4;
+    if (!makeLineEdge(p1, p2, e1, error)
+        || !makeArcEdge(b, radius, alpha + kPi, alpha + kTwoPi, false, e2, error)
+        || !makeLineEdge(p3, p4, e3, error)
+        || !makeArcEdge(a, radius, alpha, alpha + kPi, false, e4, error)) {
+        return false;
+    }
+    edges.push_back(e1);
+    edges.push_back(e2);
+    edges.push_back(e3);
+    edges.push_back(e4);
+    TopoDS_Wire wire;
+    if (!makeWireFromEdges(edges, wire, error)) {
+        return false;
+    }
+    return makeFaceFromWire(wire, out, error);
 }
 
 // ---------------------------------------------------------------------------
-// Geometry sampling
+// Sketch input parsing
 
 struct CurveSample
 {
@@ -663,132 +1616,30 @@ struct CurveSample
     V2 endTan {1.0, 0.0};
 };
 
-V2 geomValue(const Part::GeomCurve* curve, double u)
-{
-    const Base::Vector3d v = curve->value(u);
-    return {v.x, v.y};
-}
-
-void adaptiveSampleRange(
-    const Part::GeomCurve* curve,
-    double u0,
-    double u1,
-    const V2& p0,
-    const V2& p1,
-    double tol,
-    int depth,
-    VPath& out
-)
-{
-    const double um = 0.5 * (u0 + u1);
-    const V2 pm = geomValue(curve, um);
-    const double deviation = pointSegmentDistance(pm, p0, p1);
-    if (depth >= 15 || std::abs(u1 - u0) <= 1e-12 || deviation <= tol) {
-        out.push_back(p1);
-        return;
-    }
-    adaptiveSampleRange(curve, u0, um, p0, pm, tol, depth + 1, out);
-    adaptiveSampleRange(curve, um, u1, pm, p1, tol, depth + 1, out);
-}
-
-bool sampleGeometry(
-    const Part::Geometry* geo,
-    double tol,
-    double connTol,
-    CurveSample& out,
-    std::string& error
-)
-{
-    const auto* curve = dynamic_cast<const Part::GeomCurve*>(geo);
-    if (!curve) {
-        error = "Selected geometry is not a curve.";
-        return false;
-    }
-    const double u0 = curve->getFirstParameter();
-    const double u1 = curve->getLastParameter();
-    if (!std::isfinite(u0) || !std::isfinite(u1) || std::abs(u1 - u0) <= 1e-15) {
-        error = "Invalid sketch curve.";
-        return false;
-    }
-
-    VPath pts;
-    if (geo->is<Part::GeomLineSegment>()) {
-        pts.push_back(geomValue(curve, u0));
-        pts.push_back(geomValue(curve, u1));
-    }
-    else {
-        const bool periodic = geo->is<Part::GeomBSplineCurve>()
-            && static_cast<const Part::GeomBSplineCurve*>(geo)->isPeriodic();
-        const int initial = periodic ? 16 : 8;
-        VPath samples;
-        samples.reserve(static_cast<std::size_t>(initial) + 8);
-        V2 prev = geomValue(curve, u0);
-        samples.push_back(prev);
-        for (int i = 1; i <= initial; ++i) {
-            const double u = u0 + (u1 - u0) * static_cast<double>(i) / initial;
-            V2 cur = geomValue(curve, u);
-            adaptiveSampleRange(curve, u0 + (u1 - u0) * (i - 1) / initial, u, prev, cur, tol, 0, samples);
-            prev = cur;
-        }
-        pts = std::move(samples);
-    }
-    removeConsecutiveDuplicates(pts, 1e-10);
-    if (pts.size() < 2) {
-        error = "Sketch curve is degenerate.";
-        return false;
-    }
-
-    const bool closedCurve = SketchObject::isClosedCurve(geo);
-    bool closed = closedCurve;
-    if (!closed && pts.size() >= 3 && near(pts.front(), pts.back(), connTol)) {
-        if (std::abs(signedArea(VPath(pts.begin(), pts.end() - 1))) > connTol * connTol) {
-            closed = true;
-        }
-    }
-    if (closed) {
-        if (pts.size() >= 2 && near(pts.front(), pts.back(), connTol)) {
-            pts.pop_back();
-        }
-        removeConsecutiveDuplicates(pts, 1e-10);
-        if (pts.size() < 3) {
-            error = "Closed sketch curve is degenerate.";
-            return false;
-        }
-        out.pts = std::move(pts);
-        out.closed = true;
-        return true;
-    }
-
-    Base::Vector3d d0 = curve->firstDerivativeAtParameter(u0);
-    Base::Vector3d d1 = curve->firstDerivativeAtParameter(u1);
-    V2 t0 {d0.x, d0.y};
-    V2 t1 {d1.x, d1.y};
-    if (length(t0) <= 1e-12) {
-        t0 = pts[1] - pts[0];
-    }
-    if (length(t1) <= 1e-12) {
-        t1 = pts.back() - pts[pts.size() - 2];
-    }
-    out.pts = std::move(pts);
-    out.closed = false;
-    out.startTan = normalized(t0);
-    out.endTan = normalized(t1);
-    return true;
-}
-
 struct RawGeometry
 {
     int id = -1;
     const Part::Geometry* geo = nullptr;
     bool construction = false;
     bool point = false;
+    Primitive prim;
     CurveSample sample;
+};
+
+struct HoleLoop
+{
+    bool isCircle = false;
+    V2 center;
+    double radius = 0.0;
+    std::vector<OrientedPrimitive> prims;
+    VPath poly;
 };
 
 struct ObstacleCurve
 {
     VPath pts;
     bool closed = false;
+    Primitive prim;
 };
 
 struct GuideInput
@@ -797,11 +1648,12 @@ struct GuideInput
     V2 startTan {1.0, 0.0};
     V2 endTan {1.0, 0.0};
     std::vector<int> geoIds;
+    std::vector<OrientedPrimitive> prims;
 };
 
 struct PreparedSketch
 {
-    VPaths holePolygons;
+    std::vector<HoleLoop> holes;
     std::vector<ObstacleCurve> obstacles;
     std::vector<GuideInput> guides;
     double diagonal = 1.0;
@@ -811,6 +1663,167 @@ struct EndpointNode
 {
     V2 position;
 };
+
+bool parseExactCurve(
+    const Part::Geometry* geo,
+    double sampleTol,
+    double connTol,
+    Primitive& prim,
+    CurveSample& sample,
+    std::string& error
+)
+{
+    const auto* curve = dynamic_cast<const Part::GeomCurve*>(geo);
+    if (!curve) {
+        error = "Selected geometry is not a curve.";
+        return false;
+    }
+
+    const bool isLine = geo->is<Part::GeomLineSegment>();
+    const bool isCircle = geo->is<Part::GeomCircle>();
+    const bool isArc = geo->is<Part::GeomArcOfCircle>();
+    if (!isLine && !isCircle && !isArc) {
+        error = kUnsupportedInputError;
+        return false;
+    }
+
+    try {
+        if (isLine) {
+            const auto* line = static_cast<const Part::GeomLineSegment*>(geo);
+            const Base::Vector3d a = line->getStartPoint();
+            const Base::Vector3d b = line->getEndPoint();
+            if (!std::isfinite(a.x) || !std::isfinite(a.y) || !std::isfinite(b.x)
+                || !std::isfinite(b.y)) {
+                error = "Sketch curve is degenerate.";
+                return false;
+            }
+            const V2 pa {a.x, a.y};
+            const V2 pb {b.x, b.y};
+            if (dist(pa, pb) <= 1e-12) {
+                error = "Sketch curve is degenerate.";
+                return false;
+            }
+            prim = Primitive {};
+            prim.kind = Primitive::Kind::Line;
+            prim.p0 = pa;
+            prim.p1 = pb;
+            sample = CurveSample {};
+            sample.pts = {pa, pb};
+            sample.closed = false;
+            sample.startTan = normalized(pb - pa);
+            sample.endTan = sample.startTan;
+            return true;
+        }
+
+        if (isCircle) {
+            const auto* circle = static_cast<const Part::GeomCircle*>(geo);
+            const Base::Vector3d c = circle->getCenter();
+            const double radius = circle->getRadius();
+            if (!std::isfinite(c.x) || !std::isfinite(c.y) || !std::isfinite(radius)
+                || radius <= 1e-12) {
+                error = "Closed sketch curve is degenerate.";
+                return false;
+            }
+            prim = Primitive {};
+            prim.kind = Primitive::Kind::Circle;
+            prim.center = {c.x, c.y};
+            prim.radius = radius;
+            sample = CurveSample {};
+            sample.closed = true;
+            OrientedPrimitive op;
+            op.prim = prim;
+            op.forward = true;
+            sample.pts = sampleOrientedPrimitive(op, sampleTol);
+            ensureCCW(sample.pts);
+            if (sample.pts.size() < 3) {
+                error = "Closed sketch curve is degenerate.";
+                return false;
+            }
+            return true;
+        }
+
+        const auto* arc = static_cast<const Part::GeomArcOfCircle*>(geo);
+        const Base::Vector3d c = arc->getCenter();
+        const double radius = arc->getRadius();
+        if (!std::isfinite(c.x) || !std::isfinite(c.y) || !std::isfinite(radius)
+            || radius <= 1e-12) {
+            error = "Sketch curve is degenerate.";
+            return false;
+        }
+        const double u0 = arc->getFirstParameter();
+        const double u1 = arc->getLastParameter();
+        if (!std::isfinite(u0) || !std::isfinite(u1) || std::abs(u1 - u0) <= 1e-15) {
+            error = "Invalid sketch curve.";
+            return false;
+        }
+        const Base::Vector3d p0 = arc->value(u0);
+        const Base::Vector3d p1 = arc->value(u1);
+        const Base::Vector3d pm = arc->value(0.5 * (u0 + u1));
+        if (!std::isfinite(p0.x) || !std::isfinite(p0.y) || !std::isfinite(p1.x)
+            || !std::isfinite(p1.y) || !std::isfinite(pm.x) || !std::isfinite(pm.y)) {
+            error = "Sketch curve is degenerate.";
+            return false;
+        }
+        const V2 center {c.x, c.y};
+        const V2 a0p {p0.x, p0.y};
+        const V2 a1p {p1.x, p1.y};
+        const V2 amp {pm.x, pm.y};
+        const double paramSpan = std::abs(u1 - u0);
+        const bool closed = SketchObject::isClosedCurve(geo)
+            || (dist(a0p, a1p) <= connTol && paramSpan > kPi);
+        if (closed) {
+            prim = Primitive {};
+            prim.kind = Primitive::Kind::Circle;
+            prim.center = center;
+            prim.radius = radius;
+            sample = CurveSample {};
+            sample.closed = true;
+            OrientedPrimitive op;
+            op.prim = prim;
+            op.forward = true;
+            sample.pts = sampleOrientedPrimitive(op, sampleTol);
+            ensureCCW(sample.pts);
+            if (sample.pts.size() < 3) {
+                error = "Closed sketch curve is degenerate.";
+                return false;
+            }
+            return true;
+        }
+        double a0 = 0.0;
+        double a1 = 0.0;
+        if (!canonicalArcFromPoints(center, a0p, a1p, amp, a0, a1)) {
+            error = "Sketch curve is degenerate.";
+            return false;
+        }
+        if (radius * (a1 - a0) <= 1e-12) {
+            error = "Sketch curve is degenerate.";
+            return false;
+        }
+        prim = Primitive {};
+        prim.kind = Primitive::Kind::Arc;
+        prim.center = center;
+        prim.radius = radius;
+        prim.a0 = a0;
+        prim.a1 = a1;
+        sample = CurveSample {};
+        sample.closed = false;
+        OrientedPrimitive op;
+        op.prim = prim;
+        op.forward = true;
+        sample.pts = sampleOrientedPrimitive(op, sampleTol);
+        if (sample.pts.size() < 2) {
+            error = "Sketch curve is degenerate.";
+            return false;
+        }
+        sample.startTan = op.startTangent();
+        sample.endTan = op.endTangent();
+        return true;
+    }
+    catch (...) {
+        error = "Sketch curve is degenerate.";
+        return false;
+    }
+}
 
 void buildOpenNodes(
     const std::vector<std::size_t>& openIndices,
@@ -846,6 +1859,8 @@ bool isSimpleCycleComponent(
     std::vector<int>& componentEdges
 )
 {
+    (void)openIndices;
+    (void)geos;
     std::set<int> visitedEdges;
     std::queue<int> q;
     q.push(startEdge);
@@ -853,13 +1868,13 @@ bool isSimpleCycleComponent(
     while (!q.empty()) {
         const int e = q.front();
         q.pop();
-        const int n0 = edgeNodes[e].first;
-        const int n1 = edgeNodes[e].second;
+        const int n0 = edgeNodes[static_cast<std::size_t>(e)].first;
+        const int n1 = edgeNodes[static_cast<std::size_t>(e)].second;
         for (int node : {n0, n1}) {
             if (node < 0) {
                 continue;
             }
-            for (int ne : adjacency[node]) {
+            for (int ne : adjacency[static_cast<std::size_t>(node)]) {
                 if (!visitedEdges.count(ne)) {
                     visitedEdges.insert(ne);
                     q.push(ne);
@@ -867,15 +1882,11 @@ bool isSimpleCycleComponent(
             }
         }
     }
-    (void)openIndices;
-    (void)geos;
     componentEdges.assign(visitedEdges.begin(), visitedEdges.end());
-
-    // Every node in this edge component must have degree two.
     std::map<int, int> degree;
     for (int e : componentEdges) {
-        const int n0 = edgeNodes[e].first;
-        const int n1 = edgeNodes[e].second;
+        const int n0 = edgeNodes[static_cast<std::size_t>(e)].first;
+        const int n1 = edgeNodes[static_cast<std::size_t>(e)].second;
         if (n0 < 0 || n1 < 0 || n0 == n1) {
             return false;
         }
@@ -883,9 +1894,6 @@ bool isSimpleCycleComponent(
         degree[n1]++;
     }
     if (componentEdges.size() < 1 || componentEdges.size() != degree.size()) {
-        // A simple cycle has as many edges as distinct vertices.
-        // Exception: two parallel edges between two vertices (2 edges, 2 nodes)
-        // is already covered by equality.
         return false;
     }
     for (const auto& [n, d] : degree) {
@@ -897,37 +1905,37 @@ bool isSimpleCycleComponent(
     return true;
 }
 
-VPath reconstructCyclePoints(
+bool reconstructCycleOriented(
     const std::vector<int>& componentEdges,
     const std::vector<RawGeometry>& geos,
     const std::vector<std::pair<int, int>>& edgeNodes,
     const std::vector<std::vector<int>>& adjacency,
-    double connTol
+    std::vector<OrientedPrimitive>& prims
 )
 {
+    prims.clear();
     if (componentEdges.empty()) {
-        return {};
+        return false;
     }
     const int startEdge = componentEdges.front();
-    const int startNode = edgeNodes[startEdge].first;
+    const int startNode = edgeNodes[static_cast<std::size_t>(startEdge)].first;
     std::set<int> used;
     const std::set<int> allowed(componentEdges.begin(), componentEdges.end());
-    VPath result;
-    int currentNode = startNode;
-    int currentEdge = startEdge;
     std::vector<int> ordered;
     ordered.reserve(componentEdges.size());
+    int currentNode = startNode;
+    int currentEdge = startEdge;
     for (std::size_t step = 0; step < componentEdges.size(); ++step) {
         if (used.count(currentEdge)) {
-            return {};
+            return false;
         }
         ordered.push_back(currentEdge);
         used.insert(currentEdge);
-        const int n0 = edgeNodes[currentEdge].first;
-        const int n1 = edgeNodes[currentEdge].second;
+        const int n0 = edgeNodes[static_cast<std::size_t>(currentEdge)].first;
+        const int n1 = edgeNodes[static_cast<std::size_t>(currentEdge)].second;
         currentNode = (currentNode == n0) ? n1 : n0;
         int nextEdge = -1;
-        for (int e : adjacency[currentNode]) {
+        for (int e : adjacency[static_cast<std::size_t>(currentNode)]) {
             if (allowed.count(e) && !used.count(e)) {
                 nextEdge = e;
                 break;
@@ -935,48 +1943,38 @@ VPath reconstructCyclePoints(
         }
         if (nextEdge < 0) {
             if (currentNode != startNode || used.size() != componentEdges.size()) {
-                return {};
+                return false;
             }
             break;
         }
         currentEdge = nextEdge;
     }
     if (used.size() != componentEdges.size()) {
-        return {};
+        return false;
     }
-
-    // Walk the ordered edges from startNode again, appending oriented points.
     int node = startNode;
     for (int e : ordered) {
-        if (!allowed.count(e)) {
-            return {};
-        }
-        const RawGeometry& rg = geos[e];
-        const VPath& pts = rg.sample.pts;
-        const int n0 = edgeNodes[e].first;
-        const int n1 = edgeNodes[e].second;
-        VPath oriented;
+        const RawGeometry& rg = geos[static_cast<std::size_t>(e)];
+        const int n0 = edgeNodes[static_cast<std::size_t>(e)].first;
+        const int n1 = edgeNodes[static_cast<std::size_t>(e)].second;
+        bool forward = false;
         if (node == n0) {
-            oriented = pts;
+            forward = true;
             node = n1;
         }
         else if (node == n1) {
-            oriented.assign(pts.rbegin(), pts.rend());
+            forward = false;
             node = n0;
         }
         else {
-            return {};
+            return false;
         }
-        for (const auto& p : oriented) {
-            if (result.empty() || !near(result.back(), p, connTol)) {
-                result.push_back(p);
-            }
-        }
+        OrientedPrimitive op;
+        op.prim = rg.prim;
+        op.forward = forward;
+        prims.push_back(op);
     }
-    if (result.size() > 2 && near(result.front(), result.back(), connTol)) {
-        result.pop_back();
-    }
-    return result;
+    return true;
 }
 
 bool buildGuideChain(
@@ -984,15 +1982,15 @@ bool buildGuideChain(
     const std::vector<RawGeometry>& geos,
     const std::vector<std::pair<int, int>>& edgeNodes,
     const std::vector<std::vector<int>>& adjacency,
-    double connTol,
+    double sampleTol,
     GuideInput& guide,
     std::string& error
 )
 {
     std::map<int, int> degree;
     for (int e : componentEdges) {
-        degree[edgeNodes[e].first]++;
-        degree[edgeNodes[e].second]++;
+        degree[edgeNodes[static_cast<std::size_t>(e)].first]++;
+        degree[edgeNodes[static_cast<std::size_t>(e)].second]++;
     }
     std::vector<int> endpoints;
     for (const auto& [node, deg] : degree) {
@@ -1015,7 +2013,7 @@ bool buildGuideChain(
     int currentNode = endpoints.front();
     while (used.size() < componentEdges.size()) {
         int nextEdge = -1;
-        for (int e : adjacency[currentNode]) {
+        for (int e : adjacency[static_cast<std::size_t>(currentNode)]) {
             if (allowed.count(e) && !used.count(e)) {
                 nextEdge = e;
                 break;
@@ -1027,61 +2025,45 @@ bool buildGuideChain(
         }
         ordered.push_back(nextEdge);
         used.insert(nextEdge);
-        const int n0 = edgeNodes[nextEdge].first;
-        const int n1 = edgeNodes[nextEdge].second;
+        const int n0 = edgeNodes[static_cast<std::size_t>(nextEdge)].first;
+        const int n1 = edgeNodes[static_cast<std::size_t>(nextEdge)].second;
         currentNode = (currentNode == n0) ? n1 : n0;
     }
 
-    // Walk the ordered edges with orientations and endpoint tangents.
     guide = GuideInput {};
-    bool firstPiece = true;
     int node = endpoints.front();
     for (int e : ordered) {
-        const RawGeometry& rg = geos[e];
+        const RawGeometry& rg = geos[static_cast<std::size_t>(e)];
         guide.geoIds.push_back(rg.id);
-        const bool forward = (node == edgeNodes[e].first);
-        if (!forward && node != edgeNodes[e].second) {
+        const bool forward = (node == edgeNodes[static_cast<std::size_t>(e)].first);
+        if (!forward && node != edgeNodes[static_cast<std::size_t>(e)].second) {
             error = "Selected guide chain is disconnected.";
             return false;
         }
-        VPath oriented;
-        V2 st, et;
-        if (forward) {
-            oriented = rg.sample.pts;
-            st = rg.sample.startTan;
-            et = rg.sample.endTan;
-            node = edgeNodes[e].second;
-        }
-        else {
-            oriented.assign(rg.sample.pts.rbegin(), rg.sample.pts.rend());
-            st = -rg.sample.endTan;
-            et = -rg.sample.startTan;
-            node = edgeNodes[e].first;
-        }
-        if (firstPiece) {
-            guide.startTan = normalized(st);
-            firstPiece = false;
-        }
-        // Backward traversal negates tangents; the end tangent always comes from
-        // the last piece's traversal direction.
-        guide.endTan = normalized(et);
-        for (const auto& p : oriented) {
-            if (guide.pts.empty() || !near(guide.pts.back(), p, connTol)) {
-                guide.pts.push_back(p);
-            }
-        }
+        OrientedPrimitive op;
+        op.prim = rg.prim;
+        op.forward = forward;
+        guide.prims.push_back(op);
+        node = forward ? edgeNodes[static_cast<std::size_t>(e)].second
+                       : edgeNodes[static_cast<std::size_t>(e)].first;
     }
+    if (guide.prims.empty()) {
+        error = "Selected guide chain is degenerate.";
+        return false;
+    }
+    guide.pts = sampleOrientedPrimitives(guide.prims, sampleTol);
     if (guide.pts.size() < 2) {
         error = "Selected guide chain is degenerate.";
         return false;
     }
+    guide.startTan = guide.prims.front().startTangent();
+    guide.endTan = guide.prims.back().endTangent();
     return true;
 }
 
 bool prepareSketch(
     const SketchObject& sketch,
     const std::vector<int>& selectedGeoIds,
-    double distance,
     PreparedSketch& prepared,
     std::string& error,
     double& sampleTol,
@@ -1162,7 +2144,7 @@ bool prepareSketch(
         if (!geo || construction[i] || isPoint[i]) {
             continue;
         }
-        if (!sampleGeometry(geo, sampleTol, connTol, geos[i].sample, error)) {
+        if (!parseExactCurve(geo, sampleTol, connTol, geos[i].prim, geos[i].sample, error)) {
             error = "Sketch geometry " + std::to_string(i + 1) + ": " + error;
             return false;
         }
@@ -1182,14 +2164,15 @@ bool prepareSketch(
         const int n0 = edgeNodes[i].first;
         const int n1 = edgeNodes[i].second;
         if (n0 >= 0 && n1 >= 0) {
-            adjacency[n0].push_back(static_cast<int>(i));
-            adjacency[n1].push_back(static_cast<int>(i));
+            adjacency[static_cast<std::size_t>(n0)].push_back(static_cast<int>(i));
+            adjacency[static_cast<std::size_t>(n1)].push_back(static_cast<int>(i));
         }
     }
 
     bool anyUsableSelection = false;
     for (int id : selected) {
-        if (!construction[id] && !isPoint[id]) {
+        if (!construction[static_cast<std::size_t>(id)]
+            && !isPoint[static_cast<std::size_t>(id)]) {
             anyUsableSelection = true;
             break;
         }
@@ -1201,40 +2184,32 @@ bool prepareSketch(
 
     std::set<int> holeIds;
     std::set<int> guideIds;
-
-    // Closed geometries selected directly are holes.
     for (int id : selected) {
-        if (!construction[id] && !isPoint[id] && geos[id].sample.closed) {
+        if (!construction[static_cast<std::size_t>(id)]
+            && !isPoint[static_cast<std::size_t>(id)]
+            && geos[static_cast<std::size_t>(id)].sample.closed) {
             holeIds.insert(id);
         }
     }
-
-    // Selecting one edge of a simple closed loop expands to the entire loop.
     for (int id : selected) {
-        if (construction[id] || isPoint[id] || geos[id].sample.closed) {
+        if (construction[static_cast<std::size_t>(id)]
+            || isPoint[static_cast<std::size_t>(id)]
+            || geos[static_cast<std::size_t>(id)].sample.closed) {
             continue;
         }
         std::vector<int> compEdges;
-        if (isSimpleCycleComponent(
-                id,
-                openIndices,
-                geos,
-                edgeNodes,
-                adjacency,
-                compEdges
-            )) {
+        if (isSimpleCycleComponent(id, openIndices, geos, edgeNodes, adjacency, compEdges)) {
             for (int e : compEdges) {
                 holeIds.insert(e);
             }
         }
     }
-
-    // A cycle formed only by selected open curves is also a hole.
     {
         std::set<int> selectedOpen;
         for (int id : selected) {
-            if (!construction[id] && !isPoint[id] && !geos[id].sample.closed
-                && !holeIds.count(id)) {
+            if (!construction[static_cast<std::size_t>(id)]
+                && !isPoint[static_cast<std::size_t>(id)]
+                && !geos[static_cast<std::size_t>(id)].sample.closed && !holeIds.count(id)) {
                 selectedOpen.insert(id);
             }
         }
@@ -1251,11 +2226,14 @@ bool prepareSketch(
                 int e = q.front();
                 q.pop();
                 comp.push_back(e);
-                for (int node : {edgeNodes[e].first, edgeNodes[e].second}) {
+                for (int node : {
+                         edgeNodes[static_cast<std::size_t>(e)].first,
+                         edgeNodes[static_cast<std::size_t>(e)].second
+                     }) {
                     if (node < 0) {
                         continue;
                     }
-                    for (int ne : adjacency[node]) {
+                    for (int ne : adjacency[static_cast<std::size_t>(node)]) {
                         if (selectedOpen.count(ne) && !visited.count(ne)) {
                             visited.insert(ne);
                             q.push(ne);
@@ -1265,8 +2243,8 @@ bool prepareSketch(
             }
             std::map<int, int> deg;
             for (int e : comp) {
-                deg[edgeNodes[e].first]++;
-                deg[edgeNodes[e].second]++;
+                deg[edgeNodes[static_cast<std::size_t>(e)].first]++;
+                deg[edgeNodes[static_cast<std::size_t>(e)].second]++;
             }
             bool cycle = comp.size() >= 2 && comp.size() == deg.size();
             for (const auto& [n, d] : deg) {
@@ -1283,23 +2261,32 @@ bool prepareSketch(
         }
     }
 
-    // Build hole polygons.
     for (int id : holeIds) {
-        const RawGeometry& rg = geos[id];
+        const RawGeometry& rg = geos[static_cast<std::size_t>(id)];
         if (rg.sample.closed) {
-            VPath poly = sanitizePath(rg.sample.pts, true);
-            if (poly.size() < 3) {
+            HoleLoop loop;
+            if (rg.prim.kind == Primitive::Kind::Circle) {
+                loop.isCircle = true;
+                loop.center = rg.prim.center;
+                loop.radius = rg.prim.radius;
+            }
+            else {
                 error = "A selected hole loop is degenerate.";
                 return false;
             }
-            ensureCCW(poly);
-            prepared.holePolygons.push_back(std::move(poly));
+            loop.poly = sanitizePath(rg.sample.pts, true);
+            ensureCCW(loop.poly);
+            if (loop.poly.size() < 3) {
+                error = "A selected hole loop is degenerate.";
+                return false;
+            }
+            prepared.holes.push_back(std::move(loop));
         }
     }
     {
         std::set<int> visitedOpenHole;
         for (int id : holeIds) {
-            if (geos[id].sample.closed || visitedOpenHole.count(id)) {
+            if (geos[static_cast<std::size_t>(id)].sample.closed || visitedOpenHole.count(id)) {
                 continue;
             }
             std::vector<int> comp;
@@ -1310,12 +2297,16 @@ bool prepareSketch(
                 int e = q.front();
                 q.pop();
                 comp.push_back(e);
-                for (int node : {edgeNodes[e].first, edgeNodes[e].second}) {
+                for (int node : {
+                         edgeNodes[static_cast<std::size_t>(e)].first,
+                         edgeNodes[static_cast<std::size_t>(e)].second
+                     }) {
                     if (node < 0) {
                         continue;
                     }
-                    for (int ne : adjacency[node]) {
-                        if (holeIds.count(ne) && !geos[ne].sample.closed
+                    for (int ne : adjacency[static_cast<std::size_t>(node)]) {
+                        if (holeIds.count(ne)
+                            && !geos[static_cast<std::size_t>(ne)].sample.closed
                             && !visitedOpenHole.count(ne)) {
                             visitedOpenHole.insert(ne);
                             q.push(ne);
@@ -1325,8 +2316,8 @@ bool prepareSketch(
             }
             std::map<int, int> deg;
             for (int e : comp) {
-                deg[edgeNodes[e].first]++;
-                deg[edgeNodes[e].second]++;
+                deg[edgeNodes[static_cast<std::size_t>(e)].first]++;
+                deg[edgeNodes[static_cast<std::size_t>(e)].second]++;
             }
             bool cycle = comp.size() >= 2 && comp.size() == deg.size();
             for (const auto& [n, d] : deg) {
@@ -1339,26 +2330,61 @@ bool prepareSketch(
                 error = "Could not identify a closed loop for the selected hole geometry.";
                 return false;
             }
-            VPath poly = reconstructCyclePoints(comp, geos, edgeNodes, adjacency, connTol);
-            if (poly.size() < 3) {
+            std::vector<OrientedPrimitive> prims;
+            if (!reconstructCycleOriented(comp, geos, edgeNodes, adjacency, prims)
+                || prims.empty()) {
                 error = "A selected hole loop is degenerate.";
                 return false;
             }
-            ensureCCW(poly);
-            prepared.holePolygons.push_back(std::move(poly));
+            double loopArea = 0.0;
+            for (const auto& op : prims) {
+                const V2 s = op.start();
+                const V2 e = op.end();
+                if (op.prim.kind == Primitive::Kind::Line) {
+                    loopArea += 0.5 * cross(s, e);
+                }
+                else {
+                    const double span = op.prim.a1 - op.prim.a0;
+                    const double delta = op.forward ? span : -span;
+                    loopArea += 0.5
+                        * (op.prim.center.x * (e.y - s.y) - op.prim.center.y * (e.x - s.x)
+                           + op.prim.radius * op.prim.radius * delta);
+                }
+            }
+            if (std::abs(loopArea) <= 1e-12) {
+                error = "A selected hole loop is degenerate.";
+                return false;
+            }
+            if (loopArea < 0.0) {
+                std::reverse(prims.begin(), prims.end());
+                for (auto& op : prims) {
+                    op.reverse();
+                }
+            }
+            HoleLoop loop;
+            loop.isCircle = false;
+            loop.prims = std::move(prims);
+            loop.poly = sampleOrientedPrimitives(loop.prims, sampleTol);
+            loop.poly = sanitizePath(std::move(loop.poly), true);
+            ensureCCW(loop.poly);
+            if (loop.poly.size() < 3) {
+                error = "A selected hole loop is degenerate.";
+                return false;
+            }
+            prepared.holes.push_back(std::move(loop));
         }
     }
-    if (prepared.holePolygons.empty()) {
+    if (prepared.holes.empty()) {
         error = "Select at least one closed hole loop (or one segment of a closed loop).";
         return false;
     }
 
-    // Selected open curves not identified as holes are guide chains.
     {
         std::set<int> selectedOpen;
         for (int id : selected) {
-            if (!construction[id] && !isPoint[id] && !geos[id].sample.closed
-                && !holeIds.count(id)) {
+            if (!construction[static_cast<std::size_t>(id)]
+                && !isPoint[static_cast<std::size_t>(id)]
+                && !geos[static_cast<std::size_t>(id)].sample.closed && !holeIds.count(id)) {
                 selectedOpen.insert(id);
             }
         }
@@ -1375,11 +2401,14 @@ bool prepareSketch(
                 int e = q.front();
                 q.pop();
                 comp.push_back(e);
-                for (int node : {edgeNodes[e].first, edgeNodes[e].second}) {
+                for (int node : {
+                         edgeNodes[static_cast<std::size_t>(e)].first,
+                         edgeNodes[static_cast<std::size_t>(e)].second
+                     }) {
                     if (node < 0) {
                         continue;
                     }
-                    for (int ne : adjacency[node]) {
+                    for (int ne : adjacency[static_cast<std::size_t>(node)]) {
                         if (selectedOpen.count(ne) && !visited.count(ne)) {
                             visited.insert(ne);
                             q.push(ne);
@@ -1393,7 +2422,7 @@ bool prepareSketch(
                     geos,
                     edgeNodes,
                     adjacency,
-                    connTol,
+                    sampleTol,
                     guide,
                     error
                 )) {
@@ -1406,7 +2435,6 @@ bool prepareSketch(
         }
     }
 
-    // Every other ordinary curve is an obstacle.
     for (std::size_t i = 0; i < ngeo; ++i) {
         if (construction[i] || isPoint[i]) {
             continue;
@@ -1419,90 +2447,205 @@ bool prepareSketch(
         if (poly.size() < 2) {
             continue;
         }
-        prepared.obstacles.push_back({std::move(poly), rg.sample.closed});
+        prepared.obstacles.push_back({std::move(poly), rg.sample.closed, rg.prim});
     }
-
-    (void)distance;
     return true;
 }
 
 // ---------------------------------------------------------------------------
-// Guide helpers
+// Exact input shapes, guide processing, and path finding
+
+bool makeEdgeForOrientedPrimitive(
+    const OrientedPrimitive& op,
+    TopoDS_Edge& edge,
+    std::string& error
+)
+{
+    if (op.prim.kind == Primitive::Kind::Line) {
+        return makeLineEdge(op.start(), op.end(), edge, error);
+    }
+    if (op.prim.kind == Primitive::Kind::Arc) {
+        return makeArcEdge(
+            op.prim.center,
+            op.prim.radius,
+            op.prim.a0,
+            op.prim.a1,
+            !op.forward,
+            edge,
+            error
+        );
+    }
+    return makeCircleEdge(op.prim.center, op.prim.radius, edge, error);
+}
+
+bool makeHoleLoopFace(const HoleLoop& hole, TopoDS_Face& face, std::string& error)
+{
+    if (hole.isCircle) {
+        return makeCircleFace(hole.center, hole.radius, face, error);
+    }
+    std::vector<TopoDS_Edge> edges;
+    edges.reserve(hole.prims.size());
+    for (const auto& op : hole.prims) {
+        TopoDS_Edge edge;
+        if (!makeEdgeForOrientedPrimitive(op, edge, error)) {
+            return false;
+        }
+        edges.push_back(edge);
+    }
+    TopoDS_Wire wire;
+    if (!makeWireFromEdges(edges, wire, error)) {
+        return false;
+    }
+    return makeFaceFromWire(wire, face, error);
+}
+
+bool makeHoleLoopShape(const HoleLoop& hole, TopoDS_Shape& shape, std::string& error)
+{
+    if (hole.isCircle) {
+        TopoDS_Edge edge;
+        if (!makeCircleEdge(hole.center, hole.radius, edge, error)) {
+            return false;
+        }
+        shape = edge;
+        return true;
+    }
+    std::vector<TopoDS_Edge> edges;
+    edges.reserve(hole.prims.size());
+    for (const auto& op : hole.prims) {
+        TopoDS_Edge edge;
+        if (!makeEdgeForOrientedPrimitive(op, edge, error)) {
+            return false;
+        }
+        edges.push_back(edge);
+    }
+    TopoDS_Wire wire;
+    if (!makeWireFromEdges(edges, wire, error)) {
+        return false;
+    }
+    shape = wire;
+    return true;
+}
+
+bool makeObstacleShape(const ObstacleCurve& obs, TopoDS_Shape& shape, std::string& error)
+{
+    TopoDS_Edge edge;
+    if (obs.prim.kind == Primitive::Kind::Line) {
+        if (!makeLineEdge(obs.prim.p0, obs.prim.p1, edge, error)) {
+            return false;
+        }
+    }
+    else if (obs.prim.kind == Primitive::Kind::Arc) {
+        if (!makeArcEdge(
+                obs.prim.center,
+                obs.prim.radius,
+                obs.prim.a0,
+                obs.prim.a1,
+                false,
+                edge,
+                error
+            )) {
+            return false;
+        }
+    }
+    else {
+        if (!makeCircleEdge(obs.prim.center, obs.prim.radius, edge, error)) {
+            return false;
+        }
+    }
+    shape = edge;
+    return true;
+}
+
+VPaths holePolygons(const std::vector<HoleLoop>& holes)
+{
+    VPaths out;
+    out.reserve(holes.size());
+    for (const auto& hole : holes) {
+        out.push_back(hole.poly);
+    }
+    return out;
+}
+
+bool polylineSelfIntersects(const VPath& pts, bool closed)
+{
+    if (pts.size() < 3) {
+        return false;
+    }
+    const std::size_t nseg = closed ? pts.size() : pts.size() - 1;
+    for (std::size_t i = 0; i < nseg; ++i) {
+        const V2& a = pts[i];
+        const V2& b = pts[(i + 1) % pts.size()];
+        for (std::size_t j = i + 1; j < nseg; ++j) {
+            if (j == i + 1) {
+                continue;
+            }
+            if (closed && i == 0 && j + 1 == nseg) {
+                continue;
+            }
+            const V2& c = pts[j];
+            const V2& d = pts[(j + 1) % pts.size()];
+            if (segmentsIntersect(a, b, c, d, 1e-10)) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+bool minimumObstacleHoleDistanceExact(
+    const std::vector<HoleLoop>& holes,
+    const std::vector<ObstacleCurve>& obstacles,
+    double& minDistance,
+    std::string& error
+)
+{
+    minDistance = std::numeric_limits<double>::infinity();
+    if (holes.empty() || obstacles.empty()) {
+        return true;
+    }
+    std::vector<TopoDS_Shape> holeShapes;
+    holeShapes.reserve(holes.size());
+    for (const auto& hole : holes) {
+        TopoDS_Shape shape;
+        if (!makeHoleLoopShape(hole, shape, error)) {
+            return false;
+        }
+        holeShapes.push_back(shape);
+    }
+    for (const auto& obs : obstacles) {
+        TopoDS_Shape obsShape;
+        if (!makeObstacleShape(obs, obsShape, error)) {
+            return false;
+        }
+        for (const auto& holeShape : holeShapes) {
+            try {
+                BRepExtrema_DistShapeShape dist(holeShape, obsShape);
+                dist.Perform();
+                if (dist.IsDone() && dist.NbSolution() > 0) {
+                    minDistance = std::min(minDistance, dist.Value());
+                }
+            }
+            catch (...) {
+                error = kGeomOperationError;
+                return false;
+            }
+        }
+    }
+    return true;
+}
 
 struct GuideWork
 {
     VPath pts;
     V2 startTan {1.0, 0.0};
     V2 endTan {1.0, 0.0};
-    VPath underside;
-    VPath strip;
-    VPath cut;
+    std::vector<OrientedPrimitive> prims;
     double length = 0.0;
+    Region stripRegion;
+    Region cutRegion;
 };
 
-void reverseGuide(GuideWork& g)
-{
-    std::reverse(g.pts.begin(), g.pts.end());
-    std::swap(g.startTan, g.endTan);
-    g.startTan = -g.startTan;
-    g.endTan = -g.endTan;
-}
-
-VPath offsetPolylineOneSide(
-    const VPath& pts,
-    double offset,
-    bool leftSide,
-    VPath* offsetPointsOut = nullptr
-)
-{
-    VPath q(pts.size());
-    for (std::size_t i = 0; i < pts.size(); ++i) {
-        V2 prevDir;
-        V2 nextDir;
-        if (i > 0) {
-            prevDir = normalized(pts[i] - pts[i - 1]);
-        }
-        if (i + 1 < pts.size()) {
-            nextDir = normalized(pts[i + 1] - pts[i]);
-        }
-        V2 n;
-        if (i == 0) {
-            n = leftSide ? leftNormal(nextDir) : rightNormal(nextDir);
-        }
-        else if (i + 1 == pts.size()) {
-            n = leftSide ? leftNormal(prevDir) : rightNormal(prevDir);
-        }
-        else {
-            const V2 lprev = leftSide ? leftNormal(prevDir) : rightNormal(prevDir);
-            const V2 lnext = leftSide ? leftNormal(nextDir) : rightNormal(nextDir);
-            V2 sum = lprev + lnext;
-            if (length2(sum) < 1e-16) {
-                n = lprev;
-            }
-            else {
-                const V2 unitSum = normalized(sum);
-                const double proj = dot(unitSum, lprev);
-                const double scale = proj > 0.25 ? 1.0 / proj : 4.0;
-                n = unitSum * std::min(scale, 3.0);
-            }
-        }
-        q[i] = pts[i] + n * offset;
-    }
-    if (offsetPointsOut) {
-        *offsetPointsOut = q;
-    }
-    VPath poly;
-    poly.reserve(pts.size() * 2);
-    poly.insert(poly.end(), pts.begin(), pts.end());
-    for (auto it = q.rbegin(); it != q.rend(); ++it) {
-        poly.push_back(*it);
-    }
-    poly = sanitizePath(std::move(poly), true);
-    ensureCCW(poly);
-    return poly;
-}
-
-double leftSideScore(const GuideWork& g, const VPaths& holes)
+double leftSideScoreWork(const GuideWork& g, const VPaths& holes)
 {
     double score = 0.0;
     for (const auto& hole : holes) {
@@ -1529,106 +2672,204 @@ double leftSideScore(const GuideWork& g, const VPaths& holes)
     return score;
 }
 
-VPath buildGuideCut(const GuideWork& g, double width, double arcTol)
+void reverseGuideWork(GuideWork& g, double sampleTol)
 {
-    // Build a one-sided exterior cut from segment quads plus corner wedges.
-    VPaths shapes;
-    const double W = width;
-    const std::size_t n = g.pts.size();
-    for (std::size_t i = 0; i + 1 < n; ++i) {
-        const V2 a = g.pts[i];
-        const V2 b = g.pts[i + 1];
-        if (near(a, b, 1e-12)) {
-            continue;
-        }
-        const V2 dir = normalized(b - a);
-        const V2 rn = rightNormal(dir);
-        VPath quad {a, b, b + rn * W, a + rn * W};
-        ensureCCW(quad);
-        shapes.push_back(std::move(quad));
+    std::reverse(g.prims.begin(), g.prims.end());
+    for (auto& op : g.prims) {
+        op.reverse();
     }
-    for (std::size_t i = 1; i + 1 < n; ++i) {
-        const V2 prevDir = normalized(g.pts[i] - g.pts[i - 1]);
-        const V2 nextDir = normalized(g.pts[i + 1] - g.pts[i]);
-        const V2 rp = rightNormal(prevDir);
-        const V2 rn = rightNormal(nextDir);
-        if (dot(rp, rn) > 0.999999) {
-            continue;
-        }
-        VPath tri {g.pts[i], g.pts[i] + rp * W, g.pts[i] + rn * W};
-        if (std::abs(signedArea(tri)) > 1e-12) {
-            ensureCCW(tri);
-            shapes.push_back(std::move(tri));
-        }
+    g.pts = sampleOrientedPrimitives(g.prims, sampleTol);
+    if (!g.prims.empty()) {
+        g.startTan = g.prims.front().startTangent();
+        g.endTan = g.prims.back().endTangent();
     }
-    VPaths united = clipperUnion(shapes, 1e-12);
-    if (united.empty()) {
-        return {};
-    }
-    // There should be one connected exterior wedge; keep the largest path if
-    // numerical quirks produced several.
-    std::size_t best = 0;
-    double bestArea = -1.0;
-    for (std::size_t i = 0; i < united.size(); ++i) {
-        const double a = signedArea(united[i]);
-        if (a > bestArea) {
-            bestArea = a;
-            best = i;
-        }
-    }
-    (void)arcTol;
-    return united[best];
 }
 
-void buildGuideDerivedGeometry(GuideWork& g, double hf, double cutWidth, double arcTol)
+bool buildGuideDerivedGeometry(
+    GuideWork& g,
+    double hf,
+    double cutWidth,
+    double diag,
+    double sampleTol,
+    std::string& error
+)
 {
-    g.length = polylineLength(g.pts, false);
-    g.strip = offsetPolylineOneSide(g.pts, hf, true, &g.underside);
-    g.cut = buildGuideCut(g, cutWidth, arcTol);
-}
+    g.pts = sampleOrientedPrimitives(g.prims, sampleTol);
+    g.length = 0.0;
+    for (const auto& op : g.prims) {
+        g.length += op.length();
+    }
+    g.startTan = g.prims.front().startTangent();
+    g.endTan = g.prims.back().endTangent();
 
-// Sample a polyline by arclength, linearly interpolating within segments.
-VPath samplePolylineByCount(const VPath& path, int count)
-{
-    VPath out;
-    if (path.empty() || count <= 0) {
-        return out;
-    }
-    if (path.size() == 1) {
-        out.push_back(path[0]);
-        return out;
-    }
-    const double total = polylineLength(path, false);
-    if (total <= 1e-12) {
-        out.push_back(path.front());
-        return out;
-    }
-    out.reserve(static_cast<std::size_t>(count));
-    for (int k = 0; k < count; ++k) {
-        const double target = total * static_cast<double>(k) / static_cast<double>(count - 1);
-        double acc = 0.0;
-        bool found = false;
-        for (std::size_t i = 0; i + 1 < path.size(); ++i) {
-            const double segLen = dist(path[i], path[i + 1]);
-            if (target <= acc + segLen + 1e-12 || i + 2 == path.size()) {
-                const double t = segLen > 1e-15 ? std::clamp((target - acc) / segLen, 0.0, 1.0)
-                                                : 0.0;
-                out.push_back(path[i] + (path[i + 1] - path[i]) * t);
-                found = true;
-                break;
+    std::vector<TopoDS_Face> stripFaces;
+    std::vector<TopoDS_Face> cutFaces;
+    for (const auto& op : g.prims) {
+        if (op.prim.kind == Primitive::Kind::Line) {
+            if (!appendLineSweepFace(
+                    op.start(),
+                    op.end(),
+                    true,
+                    hf,
+                    stripFaces,
+                    error
+                )) {
+                return false;
             }
-            acc += segLen;
+            if (!appendLineSweepFace(
+                    op.start(),
+                    op.end(),
+                    false,
+                    cutWidth,
+                    cutFaces,
+                    error
+                )) {
+                return false;
+            }
         }
-        if (!found) {
-            out.push_back(path.back());
+        else {
+            if (!appendArcSweepFaces(
+                    op.prim,
+                    op.forward,
+                    true,
+                    hf,
+                    diag,
+                    stripFaces,
+                    error
+                )) {
+                return false;
+            }
+            if (!appendArcSweepFaces(
+                    op.prim,
+                    op.forward,
+                    false,
+                    cutWidth,
+                    diag,
+                    cutFaces,
+                    error
+                )) {
+                return false;
+            }
         }
     }
-    removeConsecutiveDuplicates(out);
-    return out;
+
+    for (std::size_t i = 0; i + 1 < g.prims.size(); ++i) {
+        const V2 tIn = g.prims[i].endTangent();
+        const V2 tOut = g.prims[i + 1].startTangent();
+        const double delta =
+            std::atan2(cross(tIn, tOut), dot(tIn, tOut));
+        if (std::abs(delta) <= 1e-10) {
+            continue;
+        }
+        const V2 vertex = g.prims[i].end();
+        const V2 nLeft = leftNormal(tIn);
+        const double angLeft = std::atan2(nLeft.y, nLeft.x);
+        TopoDS_Face stripSector;
+        if (!makeAnnularSectorFace(
+                vertex,
+                0.0,
+                hf,
+                angLeft + std::min(0.0, delta),
+                angLeft + std::max(0.0, delta),
+                stripSector,
+                error
+            )) {
+            return false;
+        }
+        stripFaces.push_back(stripSector);
+
+        const V2 nRight = rightNormal(tIn);
+        const double angRight = std::atan2(nRight.y, nRight.x);
+        TopoDS_Face cutSector;
+        if (!makeAnnularSectorFace(
+                vertex,
+                0.0,
+                cutWidth,
+                angRight + std::min(0.0, delta),
+                angRight + std::max(0.0, delta),
+                cutSector,
+                error
+            )) {
+            return false;
+        }
+        cutFaces.push_back(cutSector);
+    }
+
+    // Round, tangent-continuous caps at both guide endpoints on the interior side.
+    {
+        const V2 p = g.prims.front().start();
+        const V2 t = g.prims.front().startTangent();
+        const V2 n = leftNormal(t);
+        const V2 c = p + n * hf;
+        const double ang = std::atan2(-t.y, -t.x);
+        TopoDS_Face cap;
+        if (!makeAnnularSectorFace(c, 0.0, hf, ang, ang + 0.5 * kPi, cap, error)) {
+            return false;
+        }
+        stripFaces.push_back(cap);
+    }
+    {
+        const V2 q = g.prims.back().end();
+        const V2 t = g.prims.back().endTangent();
+        const V2 n = leftNormal(t);
+        const V2 c = q + n * hf;
+        const V2 toQ = -n;
+        const double ang = std::atan2(toQ.y, toQ.x);
+        TopoDS_Face cap;
+        if (!makeAnnularSectorFace(c, 0.0, hf, ang, ang + 0.5 * kPi, cap, error)) {
+            return false;
+        }
+        stripFaces.push_back(cap);
+    }
+
+    // Extend the one-sided exterior cut tangentially past chain endpoints. This
+    // keeps the guide endpoint curvature smooth and tangent to the guide.
+    {
+        const V2 p = g.prims.front().start();
+        const V2 t = g.prims.front().startTangent();
+        if (!appendLineSweepFace(
+                p - t * cutWidth,
+                p,
+                false,
+                cutWidth,
+                cutFaces,
+                error
+            )) {
+            return false;
+        }
+        const V2 q = g.prims.back().end();
+        const V2 tn = g.prims.back().endTangent();
+        if (!appendLineSweepFace(
+                q,
+                q + tn * cutWidth,
+                false,
+                cutWidth,
+                cutFaces,
+                error
+            )) {
+            return false;
+        }
+    }
+
+    if (!makeRegionFromFaces(stripFaces, diag, g.stripRegion, error)) {
+        return false;
+    }
+    if (g.stripRegion.empty()) {
+        error = "Failed to construct geometry around a guide edge.";
+        return false;
+    }
+    if (!makeRegionFromFaces(cutFaces, diag, g.cutRegion, error)) {
+        return false;
+    }
+    if (g.cutRegion.empty()) {
+        error = "Failed to construct geometry around a guide edge.";
+        return false;
+    }
+    return true;
 }
 
 // ---------------------------------------------------------------------------
-// Path finding around forbidden curves
+// Visibility path planning around forbidden curves
 
 struct ForbiddenCurve
 {
@@ -1655,107 +2896,65 @@ bool segmentClearOfForbidden(
     return true;
 }
 
-VPath collectForbiddenVertices(
-    const std::vector<ForbiddenCurve>& forbidden,
-    double arcTol,
-    double areaEps
-)
+void addPointsOnCircle(VPath& out, const V2& center, double radius, int count)
+{
+    if (radius <= 1e-12 || count <= 0) {
+        return;
+    }
+    out.reserve(out.size() + static_cast<std::size_t>(count));
+    for (int i = 0; i < count; ++i) {
+        const double a = kTwoPi * static_cast<double>(i) / static_cast<double>(count);
+        out.push_back(arcPoint(center, radius, a));
+    }
+}
+
+VPath collectForbiddenVertices(const std::vector<ForbiddenCurve>& forbidden)
 {
     VPath vertices;
     for (const auto& fc : forbidden) {
         if (fc.pts.empty() || fc.clearance <= 1e-12) {
             continue;
         }
-        if (fc.closed) {
-            VPaths outer = clipperOffsetClosed(fc.pts, fc.clearance, arcTol);
-            for (const auto& p : outer) {
-                vertices.insert(vertices.end(), p.begin(), p.end());
-            }
-            if (signedArea(fc.pts) > 4.0 * fc.clearance * fc.clearance) {
-                VPaths inner = clipperOffsetClosed(fc.pts, -fc.clearance, arcTol);
-                for (const auto& p : inner) {
-                    if (signedArea(p) > areaEps) {
-                        vertices.insert(vertices.end(), p.begin(), p.end());
-                    }
-                }
-            }
+        const VPath pts = sanitizePath(fc.pts, fc.closed);
+        if (pts.empty()) {
+            continue;
         }
-        else {
-            VPaths outer = clipperOffsetOpen({fc.pts}, fc.clearance, arcTol);
-            for (const auto& p : outer) {
-                vertices.insert(vertices.end(), p.begin(), p.end());
+        const double r = fc.clearance * 1.15 + 1e-3;
+        if (pts.size() == 1) {
+            addPointsOnCircle(vertices, pts.front(), r, 12);
+            continue;
+        }
+        if (!fc.closed) {
+            addPointsOnCircle(vertices, pts.front(), r, 12);
+            addPointsOnCircle(vertices, pts.back(), r, 12);
+        }
+        const std::size_t n = pts.size();
+        const std::size_t stride = std::max<std::size_t>(1, n / 64);
+        for (std::size_t i = 0; i < n; i += stride) {
+            const V2 prev =
+                fc.closed ? pts[(i + n - 1) % n] : pts[(i == 0) ? 0 : i - 1];
+            const V2 next =
+                fc.closed ? pts[(i + 1) % n] : pts[(i + 1 < n) ? i + 1 : n - 1];
+            V2 tangent = next - prev;
+            if (length2(tangent) <= 1e-20) {
+                tangent = (i + 1 < n) ? (pts[i + 1] - pts[i]) : (pts[i] - pts[i - 1]);
+            }
+            const V2 nrm = leftNormal(normalized(tangent));
+            vertices.push_back(pts[i] + nrm * r);
+            vertices.push_back(pts[i] - nrm * r);
+        }
+        if (!fc.closed) {
+            for (std::size_t i = 1; i + 1 < n; ++i) {
+                const V2 d0 = normalized(pts[i] - pts[i - 1]);
+                const V2 d1 = normalized(pts[i + 1] - pts[i]);
+                const double turn = std::abs(std::atan2(cross(d0, d1), dot(d0, d1)));
+                if (turn > 0.2) {
+                    addPointsOnCircle(vertices, pts[i], r, 8);
+                }
             }
         }
     }
     return vertices;
-}
-
-struct PathMetrics
-{
-    std::vector<double> arcAtVertex;
-    double total = 0.0;
-};
-
-PathMetrics computePathMetrics(const VPath& path)
-{
-    PathMetrics m;
-    const std::size_t n = path.size();
-    m.arcAtVertex.assign(n, 0.0);
-    for (std::size_t i = 1; i < n; ++i) {
-        m.arcAtVertex[i] = m.arcAtVertex[i - 1] + dist(path[i - 1], path[i]);
-    }
-    if (n > 1) {
-        m.total = m.arcAtVertex.back() + dist(path.back(), path.front());
-    }
-    return m;
-}
-
-V2 pointOnClosedPathAt(const VPath& path, const PathMetrics& m, double s)
-{
-    if (path.empty()) {
-        return {};
-    }
-    if (m.total <= 1e-12) {
-        return path.front();
-    }
-    double x = std::fmod(s, m.total);
-    if (x < 0.0) {
-        x += m.total;
-    }
-    for (std::size_t i = 0; i < path.size(); ++i) {
-        const std::size_t j = (i + 1) % path.size();
-        const double segLen = dist(path[i], path[j]);
-        const double segStart = m.arcAtVertex[i];
-        if (x <= segStart + segLen + 1e-12 || i + 1 == path.size()) {
-            const double t = segLen > 1e-15 ? std::clamp((x - segStart) / segLen, 0.0, 1.0)
-                                            : 0.0;
-            return path[i] + (path[j] - path[i]) * t;
-        }
-    }
-    return path.front();
-}
-
-VPath sampleClosedPath(const VPath& path, int maxCount)
-{
-    VPath out;
-    if (path.empty()) {
-        return out;
-    }
-    const PathMetrics m = computePathMetrics(path);
-    if (m.total <= 1e-12) {
-        return path;
-    }
-    const int count = std::max(8, maxCount);
-    out.reserve(static_cast<std::size_t>(count));
-    for (int i = 0; i < count; ++i) {
-        out.push_back(pointOnClosedPathAt(path, m, m.total * static_cast<double>(i) / count));
-    }
-    return out;
-}
-
-double pathLength(const VPath& path)
-{
-    return polylineLength(path, false);
 }
 
 struct DijkstraResult
@@ -1787,26 +2986,26 @@ DijkstraResult visibilityShortestPath(
         if (s < 0 || static_cast<std::size_t>(s) >= n) {
             continue;
         }
-        distv[s] = 0.0;
-        prev[s] = -2;
+        distv[static_cast<std::size_t>(s)] = 0.0;
+        prev[static_cast<std::size_t>(s)] = -2;
         pq.emplace(0.0, s);
     }
     std::vector<bool> done(n, false);
     while (!pq.empty()) {
         auto [du, u] = pq.top();
         pq.pop();
-        if (done[u]) {
+        if (done[static_cast<std::size_t>(u)]) {
             continue;
         }
-        done[u] = true;
+        done[static_cast<std::size_t>(u)] = true;
         if (targets.count(u)) {
             result.found = true;
             result.cost = du;
             VPath rev;
             int cur = u;
             while (cur >= 0) {
-                rev.push_back(nodes[cur]);
-                cur = prev[cur];
+                rev.push_back(nodes[static_cast<std::size_t>(cur)]);
+                cur = prev[static_cast<std::size_t>(cur)];
             }
             std::reverse(rev.begin(), rev.end());
             result.path = std::move(rev);
@@ -1816,11 +3015,16 @@ DijkstraResult visibilityShortestPath(
             if (done[v] || v == static_cast<std::size_t>(u)) {
                 continue;
             }
-            const double nd = du + dist(nodes[u], nodes[v]);
+            const double nd = du + dist(nodes[static_cast<std::size_t>(u)], nodes[v]);
             if (nd >= distv[v]) {
                 continue;
             }
-            if (!segmentClearOfForbidden(nodes[u], nodes[v], forbidden, eps)) {
+            if (!segmentClearOfForbidden(
+                    nodes[static_cast<std::size_t>(u)],
+                    nodes[v],
+                    forbidden,
+                    eps
+                )) {
                 continue;
             }
             distv[v] = nd;
@@ -1831,19 +3035,101 @@ DijkstraResult visibilityShortestPath(
     return result;
 }
 
+bool sampleContourEvenly(const Contour& contour, int count, VPath& out, std::string& error)
+{
+    out.clear();
+    if (count <= 0) {
+        error = "Generated contour is degenerate.";
+        return false;
+    }
+    if (contour.singleCircle) {
+        const auto& seg = contour.segs.front();
+        out.reserve(static_cast<std::size_t>(count));
+        for (int i = 0; i < count; ++i) {
+            const double a = kTwoPi * static_cast<double>(i) / static_cast<double>(count);
+            out.push_back(arcPoint(seg.center, seg.radius, a));
+        }
+        return true;
+    }
+    double total = 0.0;
+    std::vector<double> lengths;
+    lengths.reserve(contour.segs.size());
+    for (const auto& seg : contour.segs) {
+        const double l = seg.length();
+        lengths.push_back(l);
+        total += l;
+    }
+    if (total <= 1e-12) {
+        error = "Generated contour is degenerate.";
+        return false;
+    }
+    out.reserve(static_cast<std::size_t>(count));
+    for (int k = 0; k < count; ++k) {
+        const double target = total * static_cast<double>(k) / static_cast<double>(count);
+        double accum = 0.0;
+        std::size_t idx = 0;
+        for (; idx + 1 < contour.segs.size(); ++idx) {
+            if (target <= accum + lengths[idx] + 1e-12) {
+                break;
+            }
+            accum += lengths[idx];
+        }
+        const ContourSegment& seg = contour.segs[idx];
+        const double segLen = std::max(lengths[idx], 1e-15);
+        const double t = std::clamp((target - accum) / segLen, 0.0, 1.0);
+        if (seg.isArc) {
+            const double span = seg.a1 - seg.a0;
+            const double a = seg.forward ? seg.a0 + span * t : seg.a1 - span * t;
+            out.push_back(arcPoint(seg.center, seg.radius, a));
+        }
+        else {
+            out.push_back(seg.start + (seg.end - seg.start) * t);
+        }
+    }
+    return true;
+}
+
+bool sampleFaceBoundary(
+    const TopoDS_Face& face,
+    int count,
+    double diag,
+    VPath& out,
+    std::string& error
+)
+{
+    const TopoDS_Wire outer = BRepTools::OuterWire(face);
+    if (outer.IsNull()) {
+        error = "Internal error: empty envelope region.";
+        return false;
+    }
+    Contour contour;
+    if (!extractContourFromWire(outer, diag, contour, error)) {
+        return false;
+    }
+    return sampleContourEvenly(contour, count, out, error);
+}
+
 bool findPathBetweenComponents(
-    const VPath& aComp,
-    const VPath& bComp,
+    const TopoDS_Face& aFace,
+    const TopoDS_Face& bFace,
+    double diag,
     const std::vector<ForbiddenCurve>& forbidden,
     const VPath& forbiddenVertices,
     double eps,
-    VPath& outPath
+    VPath& outPath,
+    std::string& error
 )
 {
-    const VPath samplesA = sampleClosedPath(aComp, 36);
-    const VPath samplesB = sampleClosedPath(bComp, 36);
+    VPath samplesA;
+    VPath samplesB;
+    if (!sampleFaceBoundary(aFace, 36, diag, samplesA, error)
+        || !sampleFaceBoundary(bFace, 36, diag, samplesB, error)) {
+        return false;
+    }
+    if (samplesA.empty() || samplesB.empty()) {
+        return false;
+    }
 
-    // Fast direct attempt among the closest boundary sample pairs.
     struct Pair
     {
         double d;
@@ -1854,26 +3140,31 @@ bool findPathBetweenComponents(
     pairs.reserve(samplesA.size() * samplesB.size());
     for (std::size_t ia = 0; ia < samplesA.size(); ++ia) {
         for (std::size_t ib = 0; ib < samplesB.size(); ++ib) {
-            pairs.push_back({dist(samplesA[ia], samplesB[ib]), static_cast<int>(ia), static_cast<int>(ib)});
+            pairs.push_back(
+                {dist(samplesA[ia], samplesB[ib]), static_cast<int>(ia), static_cast<int>(ib)}
+            );
         }
     }
     const std::size_t directLimit = std::min<std::size_t>(pairs.size(), 24);
-    std::partial_sort(
-        pairs.begin(),
-        pairs.begin() + static_cast<std::ptrdiff_t>(directLimit),
-        pairs.end(),
-        [](const Pair& p, const Pair& q) { return p.d < q.d; }
-    );
+    if (directLimit > 0) {
+        std::partial_sort(
+            pairs.begin(),
+            pairs.begin() + static_cast<std::ptrdiff_t>(directLimit),
+            pairs.end(),
+            [](const Pair& p, const Pair& q) {
+                return p.d < q.d;
+            }
+        );
+    }
     for (std::size_t k = 0; k < directLimit; ++k) {
-        const V2& a = samplesA[pairs[k].ia];
-        const V2& b = samplesB[pairs[k].ib];
+        const V2& a = samplesA[static_cast<std::size_t>(pairs[k].ia)];
+        const V2& b = samplesB[static_cast<std::size_t>(pairs[k].ib)];
         if (segmentClearOfForbidden(a, b, forbidden, eps)) {
             outPath = {a, b};
             return true;
         }
     }
 
-    // Visibility graph: component samples + obstacle buffer vertices.
     std::vector<V2> nodes;
     nodes.reserve(samplesA.size() + samplesB.size() + forbiddenVertices.size());
     std::vector<int> sources;
@@ -1889,8 +3180,7 @@ bool findPathBetweenComponents(
     for (const auto& p : forbiddenVertices) {
         nodes.push_back(p);
     }
-    DijkstraResult res =
-        visibilityShortestPath(nodes, sources, targets, forbidden, eps);
+    DijkstraResult res = visibilityShortestPath(nodes, sources, targets, forbidden, eps);
     if (!res.found) {
         return false;
     }
@@ -1899,16 +3189,13 @@ bool findPathBetweenComponents(
 }
 
 bool connectComponents(
-    VPaths& region,
+    Region& region,
     const std::vector<ForbiddenCurve>& forbidden,
     double corridorHalfWidth,
-    double arcTol,
-    double areaEps,
-    double eps,
+    double diag,
     std::string& error
 )
 {
-    region = keepOuterPaths(region, areaEps);
     if (region.empty()) {
         error = "Internal error: empty envelope region.";
         return false;
@@ -1920,7 +3207,8 @@ bool connectComponents(
         }
         return true;
     }
-    const VPath forbiddenVertices = collectForbiddenVertices(forbidden, arcTol, areaEps);
+    const VPath forbiddenVertices = collectForbiddenVertices(forbidden);
+    const double eps = 1e-5;
     int guard = 0;
     while (region.size() > 1) {
         if (++guard > 256) {
@@ -1929,44 +3217,77 @@ bool connectComponents(
         }
         double bestLen = std::numeric_limits<double>::infinity();
         VPath bestPath;
-        std::size_t bestA = 0;
-        std::size_t bestB = 0;
-        for (std::size_t i = 0; i < region.size(); ++i) {
-            for (std::size_t j = i + 1; j < region.size(); ++j) {
+        for (int i = 0; i < region.size(); ++i) {
+            for (int j = i + 1; j < region.size(); ++j) {
                 VPath candidate;
-                if (!findPathBetweenComponents(
-                        region[i],
-                        region[j],
-                        forbidden,
-                        forbiddenVertices,
-                        eps,
-                        candidate
-                    )) {
+                std::string pathError;
+                const bool found = findPathBetweenComponents(
+                    region.faces[static_cast<std::size_t>(i)],
+                    region.faces[static_cast<std::size_t>(j)],
+                    diag,
+                    forbidden,
+                    forbiddenVertices,
+                    eps,
+                    candidate,
+                    pathError
+                );
+                if (!pathError.empty()) {
+                    error = pathError;
+                    return false;
+                }
+                if (!found || candidate.size() < 2) {
                     continue;
                 }
-                const double l = pathLength(candidate);
-                if (l < bestLen) {
-                    bestLen = l;
+                double len = 0.0;
+                for (std::size_t k = 0; k + 1 < candidate.size(); ++k) {
+                    len += dist(candidate[k], candidate[k + 1]);
+                }
+                if (len < bestLen) {
+                    bestLen = len;
                     bestPath = std::move(candidate);
-                    bestA = i;
-                    bestB = j;
                 }
             }
         }
-        (void)bestA;
-        (void)bestB;
         if (bestPath.size() < 2) {
             error = "Obstacles prevent connecting all selected holes into one contour.";
             return false;
         }
-        VPaths corridors = clipperOffsetOpen({bestPath}, corridorHalfWidth, arcTol);
-        if (corridors.empty()) {
+        std::vector<TopoDS_Face> capsules;
+        for (std::size_t k = 0; k + 1 < bestPath.size(); ++k) {
+            if (dist(bestPath[k], bestPath[k + 1]) <= 1e-12) {
+                continue;
+            }
+            TopoDS_Face cap;
+            if (!makeCapsuleFace(
+                    bestPath[k],
+                    bestPath[k + 1],
+                    corridorHalfWidth,
+                    cap,
+                    error
+                )) {
+                return false;
+            }
+            capsules.push_back(cap);
+        }
+        if (capsules.empty()) {
             error = "Failed to construct a bridge between holes.";
             return false;
         }
-        VPaths merged = region;
-        merged.insert(merged.end(), corridors.begin(), corridors.end());
-        region = clipperUnion(merged, areaEps);
+        Region corridor;
+        if (!makeRegionFromFaces(capsules, diag, corridor, error) || corridor.empty()) {
+            if (error.empty()) {
+                error = "Failed to construct a bridge between holes.";
+            }
+            return false;
+        }
+        Region merged;
+        if (!fuseRegions(region, corridor, diag, merged, error)) {
+            if (error.empty()) {
+                error = "Failed to construct a bridge between holes.";
+            }
+            return false;
+        }
+        region = std::move(merged);
         if (region.size() > 1 && bestLen <= 1e-9) {
             error = "Obstacles prevent connecting all selected holes into one contour.";
             return false;
@@ -1976,603 +3297,229 @@ bool connectComponents(
 }
 
 // ---------------------------------------------------------------------------
-// Constraints validation
+// Validation and guide sampling helpers
 
-bool guideIntersectsHole(const GuideInput& guide, const VPaths& holes, double eps)
+PointLoc classifyPointInFace(const TopoDS_Face& face, const V2& p, double tol)
 {
-    for (const auto& hole : holes) {
-        for (const auto& p : guide.pts) {
-            const PointLoc loc = locatePointInPath(p, hole, eps);
-            if (loc != PointLoc::Outside) {
-                return true;
-            }
-        }
-        for (std::size_t i = 0; i + 1 < guide.pts.size(); ++i) {
-            for (std::size_t j = 0; j < hole.size(); ++j) {
-                if (segmentsIntersect(
-                        guide.pts[i],
-                        guide.pts[i + 1],
-                        hole[j],
-                        hole[(j + 1) % hole.size()],
-                        eps
-                    )) {
-                    return true;
-                }
-            }
-        }
-    }
-    return false;
-}
-
-bool guideIntersectsObstacle(const GuideInput& guide, const std::vector<ObstacleCurve>& obstacles)
-{
-    for (const auto& obs : obstacles) {
-        for (std::size_t i = 0; i + 1 < guide.pts.size(); ++i) {
-            const std::size_t nseg = obs.closed ? obs.pts.size() : obs.pts.size() - 1;
-            for (std::size_t j = 0; j < nseg; ++j) {
-                if (segmentsIntersect(
-                        guide.pts[i],
-                        guide.pts[i + 1],
-                        obs.pts[j],
-                        obs.pts[(j + 1) % obs.pts.size()],
-                        1e-9
-                    )) {
-                    return true;
-                }
-            }
-        }
-    }
-    return false;
-}
-
-bool polylineSelfIntersects(const VPath& pts, bool closed)
-{
-    const std::size_t nseg = closed ? pts.size() : pts.size() - 1;
-    for (std::size_t i = 0; i < nseg; ++i) {
-        const V2& a = pts[i];
-        const V2& b = pts[(i + 1) % pts.size()];
-        for (std::size_t j = i + 1; j < nseg; ++j) {
-            if (j == i + 1) {
-                continue;
-            }
-            if (closed && i == 0 && j + 1 == nseg) {
-                continue;
-            }
-            const V2& c = pts[j];
-            const V2& d = pts[(j + 1) % pts.size()];
-            if (segmentsIntersect(a, b, c, d, 1e-10)) {
-                return true;
-            }
-        }
-    }
-    return false;
-}
-
-bool obstacleInsideOrCrossingRegion(
-    const std::vector<ObstacleCurve>& obstacles,
-    const VPaths& region,
-    double tol,
-    std::string& reason
-)
-{
-    for (const auto& obs : obstacles) {
-        const std::size_t nseg = obs.closed ? obs.pts.size() : obs.pts.size() - 1;
-        for (const auto& p : obs.pts) {
-            const PointLoc l = locatePointInPaths(p, region, tol);
-            if (l == PointLoc::Inside) {
-                reason = "An obstacle lies inside the generated contour.";
-                return true;
-            }
-            if (l == PointLoc::On) {
-                reason = "The contour touches an obstacle.";
-                return true;
-            }
-        }
-        for (std::size_t i = 0; i < nseg; ++i) {
-            const V2& a = obs.pts[i];
-            const V2& b = obs.pts[(i + 1) % obs.pts.size()];
-            for (const auto& rp : region) {
-                for (std::size_t j = 0; j < rp.size(); ++j) {
-                    const V2& c = rp[j];
-                    const V2& d = rp[(j + 1) % rp.size()];
-                    if (segmentsIntersect(a, b, c, d, 1e-10)) {
-                        reason = "Obstacles intersect the generated contour.";
-                        return true;
-                    }
-                }
-            }
-        }
-    }
-    return false;
-}
-
-bool holeInsideRegion(const VPaths& holes, const VPaths& region, double tol, std::string& reason)
-{
-    for (const auto& hole : holes) {
-        for (const auto& p : hole) {
-            const PointLoc l = locatePointInPaths(p, region, tol);
-            if (l == PointLoc::Outside) {
-                reason = "The generated contour does not enclose every selected hole.";
-                return true;
-            }
-            if (l == PointLoc::On) {
-                reason = "The generated contour touches a selected hole.";
-                return true;
-            }
-        }
-    }
-    return false;
-}
-
-bool keepHoleComponents(
-    VPaths& region,
-    const VPaths& holes,
-    double tol,
-    std::string& error
-)
-{
-    for (const auto& hole : holes) {
-        for (const auto& hp : hole) {
-            bool found = false;
-            for (const auto& rp : region) {
-                const PointLoc l = locatePointInPath(hp, rp, tol);
-                if (l == PointLoc::Inside) {
-                    found = true;
-                    break;
-                }
-                if (l == PointLoc::On) {
-                    error = "The contour touches a selected hole.";
-                    return false;
-                }
-            }
-            if (!found) {
-                error = "A guide edge or obstacle cuts off a selected hole from the contour.";
-                return false;
-            }
-        }
-    }
-    if (region.size() <= 1) {
-        return true;
-    }
-    VPaths kept;
-    for (const auto& rp : region) {
-        bool hasHole = false;
-        for (const auto& hole : holes) {
-            if (!hole.empty() && locatePointInPath(hole.front(), rp, tol) == PointLoc::Inside) {
-                hasHole = true;
-                break;
-            }
-        }
-        if (hasHole) {
-            kept.push_back(rp);
-        }
-    }
-    if (kept.empty()) {
-        error = "No contour component contains the selected holes.";
-        return false;
-    }
-    region = std::move(kept);
-    return true;
-}
-
-bool minimumObstacleHoleDistance(
-    const VPaths& holes,
-    const std::vector<ObstacleCurve>& obstacles,
-    double& minDistance
-)
-{
-    minDistance = std::numeric_limits<double>::infinity();
-    for (const auto& hole : holes) {
-        for (const auto& obs : obstacles) {
-            const std::size_t nseg = obs.closed ? obs.pts.size() : obs.pts.size() - 1;
-            for (std::size_t i = 0; i < hole.size(); ++i) {
-                const V2& a = hole[i];
-                const V2& b = hole[(i + 1) % hole.size()];
-                for (std::size_t j = 0; j < nseg; ++j) {
-                    const V2& c = obs.pts[j];
-                    const V2& d = obs.pts[(j + 1) % obs.pts.size()];
-                    minDistance =
-                        std::min(minDistance, segmentSegmentDistance(a, b, c, d));
-                }
-            }
-        }
-    }
-    return std::isfinite(minDistance);
-}
-
-// ---------------------------------------------------------------------------
-// Fitting
-
-V2 curveTangentAt(const Part::GeomCurve* curve, double u)
-{
-    const Base::Vector3d d = curve->firstDerivativeAtParameter(u);
-    return normalized(V2 {d.x, d.y});
-}
-
-V2 curveValueAt(const Part::GeomCurve* curve, double u)
-{
-    const Base::Vector3d v = curve->value(u);
-    return {v.x, v.y};
-}
-
-VPath sampleCurvePolyline(const Part::GeomCurve* curve, int count)
-{
-    VPath out;
-    const double u0 = curve->getFirstParameter();
-    const double u1 = curve->getLastParameter();
-    const int n = std::max(8, count);
-    out.reserve(static_cast<std::size_t>(n));
-    for (int i = 0; i < n; ++i) {
-        const double u = u0 + (u1 - u0) * static_cast<double>(i) / static_cast<double>(n - 1);
-        out.push_back(curveValueAt(curve, u));
-    }
-    removeConsecutiveDuplicates(out, 1e-10);
-    return out;
-}
-
-std::unique_ptr<Part::Geometry> withHiddenBSplineInfo(
-    std::unique_ptr<Part::GeomBSplineCurve> curve
-)
-{
-    std::unique_ptr<Part::Geometry> geometry(std::move(curve));
-    if (geometry) {
-        GeometryFacade::getFacade(geometry.get())->setBSplineInfoHidden(true);
-    }
-    return geometry;
-}
-
-std::unique_ptr<Part::GeomBSplineCurve> makeClosedSpline(
-    VPath boundary,
-    double fitTol,
-    std::string& error
-)
-{
-    boundary = simplifyClosed(std::move(boundary), fitTol, 320);
-    if (boundary.size() < 4) {
-        // Resample to at least four distinct points.
-        VPath tmp = boundary;
-        boundary.clear();
-        const PathMetrics m = computePathMetrics(tmp);
-        if (m.total <= 1e-10) {
-            error = "Generated contour is degenerate.";
-            return nullptr;
-        }
-        for (int i = 0; i < 8; ++i) {
-            boundary.push_back(pointOnClosedPathAt(tmp, m, m.total * i / 8.0));
-        }
-    }
     try {
-        Handle(TColgp_HArray1OfPnt) pts = new TColgp_HArray1OfPnt(1, static_cast<int>(boundary.size()));
-        for (std::size_t i = 0; i < boundary.size(); ++i) {
-            pts->SetValue(static_cast<int>(i) + 1, gp_Pnt(boundary[i].x, boundary[i].y, 0.0));
+        BRepClass_FaceClassifier classifier;
+        classifier.Perform(face, toPnt(p), tol);
+        switch (classifier.State()) {
+            case TopAbs_IN:
+                return PointLoc::Inside;
+            case TopAbs_ON:
+                return PointLoc::On;
+            default:
+                return PointLoc::Outside;
         }
-        const double tol = std::max(1e-7, fitTol * 0.05);
-        GeomAPI_Interpolate interp(pts, true, tol);
-        interp.Perform();
-        if (!interp.IsDone()) {
-            error = "Failed to fit a closed smooth curve to the contour.";
-            return nullptr;
-        }
-        return std::make_unique<Part::GeomBSplineCurve>(interp.Curve());
     }
-    catch (const Standard_Failure& e) {
-        error = std::string("Failed to fit a closed smooth curve: ") + e.GetMessageString();
-        return nullptr;
+    catch (...) {
+        return PointLoc::Outside;
     }
 }
 
-std::unique_ptr<Part::GeomBSplineCurve> makeOpenSpline(
-    VPath pts,
-    const V2& startTan,
-    const V2& endTan,
-    double fitTol,
-    std::string& error
-)
+double pointDistanceToHoleLoop(const V2& p, const HoleLoop& hole)
 {
-    removeConsecutiveDuplicates(pts, std::max(1e-9, fitTol * 0.05));
-    if (pts.size() < 2) {
-        error = "Generated connector is degenerate.";
-        return nullptr;
+    if (hole.isCircle) {
+        return std::abs(dist(p, hole.center) - hole.radius);
     }
-    if (pts.size() > 2) {
-        pts = simplifyOpen(pts, fitTol);
-        // Keep enough points that simplification never cuts noticeably inside
-        // the clearance envelope; only coarsen for impractically large inputs.
-        for (int attempt = 0; pts.size() > 400 && attempt < 8; ++attempt) {
-            pts = simplifyOpen(pts, fitTol * std::pow(2.0, attempt + 1));
-        }
-    }
-    try {
-        Handle(TColgp_HArray1OfPnt) ptsArr = new TColgp_HArray1OfPnt(1, static_cast<int>(pts.size()));
-        for (std::size_t i = 0; i < pts.size(); ++i) {
-            ptsArr->SetValue(static_cast<int>(i) + 1, gp_Pnt(pts[i].x, pts[i].y, 0.0));
-        }
-        const double tol = std::max(1e-7, fitTol * 0.05);
-        GeomAPI_Interpolate interp(ptsArr, false, tol);
-        const V2 t0 = normalized(startTan);
-        const V2 t1 = normalized(endTan);
-        interp.Load(gp_Vec(t0.x, t0.y, 0.0), gp_Vec(t1.x, t1.y, 0.0), true);
-        interp.Perform();
-        if (!interp.IsDone()) {
-            error = "Failed to fit a smooth connector to the guide edge.";
-            return nullptr;
-        }
-        return std::make_unique<Part::GeomBSplineCurve>(interp.Curve());
-    }
-    catch (const Standard_Failure& e) {
-        error = std::string("Failed to fit a connector spline: ") + e.GetMessageString();
-        return nullptr;
-    }
-}
-
-struct GuideSpan
-{
-    std::size_t guideIndex = 0;
-    double startS = 0.0;
-    double endS = 0.0;
-};
-
-struct Projection
-{
-    double arclength = 0.0;
-    double distance = std::numeric_limits<double>::infinity();
-    V2 point;
-};
-
-Projection projectPointToClosedPath(const V2& p, const VPath& path, const PathMetrics& m)
-{
-    Projection best;
-    for (std::size_t i = 0; i < path.size(); ++i) {
-        const std::size_t j = (i + 1) % path.size();
-        ClosestPoint c = closestOnSegment(p, path[i], path[j]);
-        if (c.distance < best.distance) {
-            best.distance = c.distance;
-            best.point = c.point;
-            best.arclength = m.arcAtVertex[i] + c.t * dist(path[i], path[j]);
-        }
+    double best = std::numeric_limits<double>::infinity();
+    for (const auto& op : hole.prims) {
+        best = std::min(best, pointDistanceToPrimitive(p, op.prim));
     }
     return best;
 }
 
-VPath extractClosedIntervalPoints(
-    const VPath& boundary,
-    const PathMetrics& m,
-    double s0,
-    double s1,
-    const V2& startPoint,
-    const V2& endPoint
-)
+double pointDistanceToContour(const Contour& contour, const V2& p)
+{
+    double best = std::numeric_limits<double>::infinity();
+    for (const auto& seg : contour.segs) {
+        best = std::min(best, distancePointToSegment(seg, p));
+    }
+    return best;
+}
+
+double pointDistanceToGuideSegments(const Contour& contour, const V2& p, bool guideOnly)
+{
+    double best = std::numeric_limits<double>::infinity();
+    for (const auto& seg : contour.segs) {
+        if (guideOnly && !seg.isGuide) {
+            continue;
+        }
+        best = std::min(best, distancePointToSegment(seg, p));
+    }
+    return best;
+}
+
+VPath sampleGuidePrimitive(const OrientedPrimitive& op, double step)
 {
     VPath out;
-    out.push_back(startPoint);
-    if (m.total <= 1e-12 || s1 <= s0 + 1e-10) {
-        out.push_back(endPoint);
-        return out;
-    }
-    const long long k0 = static_cast<long long>(std::floor(s0 / m.total)) - 1;
-    const long long k1 = static_cast<long long>(std::ceil(s1 / m.total)) + 1;
-    for (long long k = k0; k <= k1; ++k) {
-        for (std::size_t i = 0; i < boundary.size(); ++i) {
-            const double s = m.arcAtVertex[i] + static_cast<double>(k) * m.total;
-            if (s > s0 + 1e-8 && s < s1 - 1e-8) {
-                out.push_back(boundary[i]);
-            }
+    const double len = op.length();
+    const int n = std::clamp(
+        static_cast<int>(std::ceil(len / std::max(step, 1e-4))),
+        2,
+        160
+    );
+    out.reserve(static_cast<std::size_t>(n) + 1);
+    for (int i = 0; i <= n; ++i) {
+        const double t = static_cast<double>(i) / static_cast<double>(n);
+        if (op.prim.kind == Primitive::Kind::Line) {
+            out.push_back(op.start() + (op.end() - op.start()) * t);
+        }
+        else if (op.prim.kind == Primitive::Kind::Arc) {
+            const double span = op.prim.a1 - op.prim.a0;
+            const double ang = op.forward ? op.prim.a0 + span * t : op.prim.a1 - span * t;
+            out.push_back(arcPoint(op.prim, ang));
         }
     }
-    out.push_back(endPoint);
-    removeConsecutiveDuplicates(out, 1e-9);
     return out;
 }
 
-V2 polylineTangentAt(const VPath& pts, std::size_t idx)
-{
-    if (pts.size() < 2) {
-        return {1.0, 0.0};
-    }
-    if (idx == 0) {
-        return normalized(pts[1] - pts[0]);
-    }
-    if (idx + 1 >= pts.size()) {
-        return normalized(pts.back() - pts[pts.size() - 2]);
-    }
-    V2 t = normalized(pts[idx + 1] - pts[idx - 1]);
-    if (length2(t) < 1e-20) {
-        t = normalized(pts[idx + 1] - pts[idx]);
-    }
-    return t;
-}
-
-V2 cubicBezierPoint(const V2& p0, const V2& p1, const V2& p2, const V2& p3, double u)
-{
-    const double v = 1.0 - u;
-    return p0 * (v * v * v) + p1 * (3.0 * v * v * u) + p2 * (3.0 * v * u * u)
-        + p3 * (u * u * u);
-}
-
-// Build interpolation points for a connector between two guide endpoints.
-// Near each endpoint a cubic Bezier blend matches the guide tangent and the
-// tangent of the offset contour, avoiding inward oscillation of the fitted
-// spline when the endpoint tangent differs strongly from the boundary.
-VPath buildConnectorFitPoints(
-    const VPath& raw,
-    const V2& startTan,
-    const V2& endTan,
-    double trimDistance
+void orientedPrimitivePointTangent(
+    const OrientedPrimitive& op,
+    double t,
+    V2& point,
+    V2& tangent
 )
 {
-    if (raw.size() <= 2) {
-        return raw;
+    if (op.prim.kind == Primitive::Kind::Line) {
+        point = op.start() + (op.end() - op.start()) * t;
+        tangent = op.startTangent();
+        return;
     }
-    const double total = polylineLength(raw, false);
-    if (total <= 1e-10) {
-        return {raw.front(), raw.back()};
-    }
-    const double trim = std::min(trimDistance, total * 0.22);
-    std::vector<double> cum(raw.size(), 0.0);
-    for (std::size_t i = 1; i < raw.size(); ++i) {
-        cum[i] = cum[i - 1] + dist(raw[i - 1], raw[i]);
-    }
-    std::vector<std::size_t> kept;
-    for (std::size_t i = 1; i + 1 < raw.size(); ++i) {
-        if (cum[i] >= trim && total - cum[i] >= trim) {
-            kept.push_back(i);
-        }
-    }
-    if (kept.empty()) {
-        return {raw.front(), raw.back()};
-    }
-
-    const V2 A = raw.front();
-    const V2 B = raw.back();
-    const std::size_t firstKeep = kept.front();
-    const std::size_t lastKeep = kept.back();
-    const int blendSamples = 12;
-
-    VPath out;
-    out.reserve(raw.size() + static_cast<std::size_t>(blendSamples) * 2);
-    out.push_back(A);
-    {
-        const V2 P = raw[firstKeep];
-        const V2 tP = polylineTangentAt(raw, firstKeep);
-        const double D = dist(A, P);
-        const V2 c1 = A + normalized(startTan) * (D / 3.0);
-        const V2 c2 = P - tP * (D / 3.0);
-        for (int s = 1; s < blendSamples; ++s) {
-            out.push_back(cubicBezierPoint(A, c1, c2, P, static_cast<double>(s) / blendSamples));
-        }
-    }
-    for (std::size_t i = firstKeep; i <= lastKeep; ++i) {
-        out.push_back(raw[i]);
-    }
-    {
-        const V2 P = raw[lastKeep];
-        const V2 tP = polylineTangentAt(raw, lastKeep);
-        const double D = dist(P, B);
-        const V2 c1 = P + tP * (D / 3.0);
-        const V2 c2 = B - normalized(endTan) * (D / 3.0);
-        for (int s = 1; s < blendSamples; ++s) {
-            out.push_back(cubicBezierPoint(P, c1, c2, B, static_cast<double>(s) / blendSamples));
-        }
-    }
-    out.push_back(B);
-    removeConsecutiveDuplicates(out, 1e-9);
-    return out;
+    const double span = op.prim.a1 - op.prim.a0;
+    const double ang = op.forward ? op.prim.a0 + span * t : op.prim.a1 - span * t;
+    point = arcPoint(op.prim, ang);
+    const V2 ccw {-std::sin(ang), std::cos(ang)};
+    tangent = op.forward ? ccw : -ccw;
 }
 
-// ---------------------------------------------------------------------------
-// Main builder
-
-struct BuildParams
-{
-    double d = 1.0;
-    double r = 0.0;
-    double dClear = 1.0;
-    double sampleTol = 0.005;
-    double fitTol = 0.002;
-    double buildMargin = 0.01;
-    double arcTol = 0.005;
-    double areaEps = 1e-8;
-    double diag = 1.0;
-    double hf = 0.5;
-    double guideTol = 0.01;
-    double clearTol = 1e-3;
-    double connEps = 1e-5;
-};
-
-bool extractGuideSpans(
-    const VPath& boundary,
-    const PathMetrics& metrics,
-    const std::vector<GuideWork>& guides,
-    const BuildParams& p,
-    std::vector<GuideSpan>& spans,
+bool keepHoleComponents(
+    Region& region,
+    const std::vector<HoleLoop>& holes,
     std::string& error
 )
 {
-    spans.clear();
-    const double L = metrics.total;
-    for (std::size_t gi = 0; gi < guides.size(); ++gi) {
-        const GuideWork& g = guides[gi];
-        if (g.pts.size() < 2) {
-            error = "Guide geometry is degenerate.";
-            return false;
-        }
-        const Projection ps = projectPointToClosedPath(g.pts.front(), boundary, metrics);
-        const Projection pe = projectPointToClosedPath(g.pts.back(), boundary, metrics);
-        if (ps.distance > p.guideTol || pe.distance > p.guideTol) {
-            error = "A guide edge is no longer on the generated outer contour.";
-            return false;
-        }
-        double delta = pe.arclength - ps.arclength;
-        while (delta < -1e-9) {
-            delta += L;
-        }
-        while (delta >= L - 1e-9 && L > 1e-9) {
-            delta -= L;
-        }
-        const double guideLen = std::max(g.length, 1e-12);
-        if (std::abs(delta - guideLen) > std::max(p.guideTol * 8.0, guideLen * 0.05)) {
-            error = "A guide edge could not be matched to the outer contour in order.";
-            return false;
-        }
-        // Verify guide samples project into the expected interval and close to it.
-        const int sampleCount =
-            std::clamp(static_cast<int>(std::ceil(guideLen / std::max(p.sampleTol, 1e-4))), 4, 160);
-        const VPath samples = samplePolylineByCount(g.pts, sampleCount);
-        for (const auto& sp : samples) {
-            const Projection pr = projectPointToClosedPath(sp, boundary, metrics);
-            if (pr.distance > p.guideTol) {
-                error = "A guide edge could not be preserved on the outer contour.";
-                return false;
-            }
-            double dlt = pr.arclength - ps.arclength;
-            while (dlt < -1e-9) {
-                dlt += L;
-            }
-            if (dlt > delta + p.guideTol * 3.0 && dlt < L - p.guideTol * 3.0) {
-                error = "Guide edges overlap or are out of order on the outer contour.";
-                return false;
-            }
-        }
-        // Any boundary vertices in the guide interval must lie on the guide.
-        for (std::size_t k = 0; k < 3; ++k) {
-            const double shift = static_cast<double>(k) * L;
-            for (std::size_t i = 0; i < boundary.size(); ++i) {
-                const double s = metrics.arcAtVertex[i] + shift;
-                if (s > ps.arclength + p.guideTol && s < ps.arclength + delta - p.guideTol) {
-                    if (pointPolylineDistance(boundary[i], g.pts, false) > p.guideTol * 3.0) {
-                        error = "The outer contour deviates from a guide edge.";
-                        return false;
-                    }
+    if (region.empty()) {
+        error = "No contour component contains the selected holes.";
+        return false;
+    }
+    for (const auto& hole : holes) {
+        bool found = false;
+        for (const auto& p : hole.poly) {
+            bool insideAny = false;
+            for (const auto& face : region.faces) {
+                const PointLoc loc = classifyPointInFace(face, p, 1e-7);
+                if (loc == PointLoc::On) {
+                    error = "The contour touches a selected hole.";
+                    return false;
+                }
+                if (loc == PointLoc::Inside) {
+                    insideAny = true;
+                    break;
                 }
             }
-        }
-        spans.push_back({gi, ps.arclength, ps.arclength + delta});
-    }
-
-    // Spans must not overlap cyclically.
-    if (spans.size() > 1) {
-        std::sort(spans.begin(), spans.end(), [](const GuideSpan& a, const GuideSpan& b) {
-            return a.startS < b.startS;
-        });
-        for (std::size_t i = 0; i < spans.size(); ++i) {
-            const double lenI = spans[i].endS - spans[i].startS;
-            if (lenI <= 0.0 || lenI >= L - 1e-7) {
-                error = "A guide edge covers the entire contour or has invalid length.";
-                return false;
+            if (insideAny) {
+                found = true;
+                break;
             }
-            for (std::size_t j = 0; j < spans.size(); ++j) {
-                if (i == j) {
+        }
+        if (!found) {
+            error = "A guide edge or obstacle cuts off a selected hole from the contour.";
+            return false;
+        }
+    }
+    if (region.size() > 1) {
+        std::vector<TopoDS_Face> kept;
+        for (const auto& face : region.faces) {
+            bool hasHole = false;
+            for (const auto& hole : holes) {
+                if (hole.poly.empty()) {
                     continue;
                 }
-                double delta = spans[j].startS - spans[i].startS;
-                while (delta < 0.0) {
-                    delta += L;
+                if (classifyPointInFace(face, hole.poly.front(), 1e-7) == PointLoc::Inside) {
+                    hasHole = true;
+                    break;
                 }
-                while (delta >= L) {
-                    delta -= L;
+            }
+            if (hasHole) {
+                kept.push_back(face);
+            }
+        }
+        if (kept.empty()) {
+            error = "No contour component contains the selected holes.";
+            return false;
+        }
+        region.faces = std::move(kept);
+    }
+    return true;
+}
+
+bool subtractCuts(
+    Region& region,
+    const std::vector<Region>& cuts,
+    double diag,
+    std::string& error
+)
+{
+    for (const auto& cut : cuts) {
+        if (region.empty()) {
+            return true;
+        }
+        Region next;
+        if (!cutRegion(region, cut, diag, next, error)) {
+            return false;
+        }
+        region = std::move(next);
+    }
+    return true;
+}
+
+bool validateGuideCoverageAndExposure(
+    const Contour& contour,
+    const std::vector<GuideWork>& guides,
+    const TopoDS_Face& finalFace,
+    double hf,
+    double sampleTol,
+    double guideTol,
+    std::string& error
+)
+{
+    const double sampleStep = std::clamp(sampleTol * 4.0, 0.002, 0.05);
+    for (const auto& g : guides) {
+        for (const auto& op : g.prims) {
+            const VPath pts = sampleGuidePrimitive(op, sampleStep);
+            for (const auto& p : pts) {
+                if (pointDistanceToContour(contour, p) > guideTol * 2.0) {
+                    error = "A guide edge is no longer on the generated outer contour.";
+                    return false;
                 }
-                if (delta < lenI - 1e-5) {
-                    error = "Guide edges overlap on the outer contour.";
+                if (pointDistanceToGuideSegments(contour, p, true) > guideTol * 2.0) {
+                    error = "A guide edge is not preserved on the final contour.";
+                    return false;
+                }
+            }
+            const double epsIn = std::max(
+                1e-6,
+                std::min(hf * 0.5, std::max(sampleTol * 2.0, 1e-3))
+            );
+            const double epsOut = std::max(sampleTol * 0.25, 1e-4);
+            const std::array<double, 5> fractions {0.15, 0.3, 0.5, 0.7, 0.85};
+            for (double t : fractions) {
+                V2 pt;
+                V2 tan;
+                orientedPrimitivePointTangent(op, t, pt, tan);
+                const V2 ln = leftNormal(tan);
+                const V2 rn = rightNormal(tan);
+                const PointLoc inLoc = classifyPointInFace(finalFace, pt + ln * epsIn, 1e-7);
+                if (inLoc != PointLoc::Inside) {
+                    error = "A guide edge has no contour interior on its inner side.";
+                    return false;
+                }
+                const PointLoc outLoc = classifyPointInFace(finalFace, pt + rn * epsOut, 1e-7);
+                if (outLoc != PointLoc::Outside) {
+                    error = "A guide edge is covered on its outer side; check for overlapping "
+                            "guides or obstacles.";
                     return false;
                 }
             }
@@ -2581,110 +3528,823 @@ bool extractGuideSpans(
     return true;
 }
 
-bool validateOutputContour(
-    const VPath& preview,
-    const std::vector<bool>& pointIsGuide,
-    const VPaths& holes,
+bool validateContourClearance(
+    const Contour& contour,
+    const std::vector<HoleLoop>& holes,
     const std::vector<ObstacleCurve>& obstacles,
     const std::vector<V2>& guideEndpoints,
-    const BuildParams& p,
+    double distance,
+    double hf,
+    double sampleTol,
+    double clearTol,
     std::string& error
 )
 {
-    if (preview.size() < 4) {
-        error = "Generated contour is degenerate.";
-        return false;
-    }
-    if (polylineSelfIntersects(preview, true)) {
-        error = "The generated contour self-intersects; reduce the smoothing radius or offset.";
-        return false;
-    }
-    if (signedArea(preview) <= 0.0) {
-        error = "Internal error: generated contour has wrong orientation.";
-        return false;
-    }
+    const double required = std::max(0.0, distance - clearTol);
+    const double blendRadius = std::max(hf * 2.0, sampleTol * 8.0);
+    const double step = std::clamp(sampleTol * 2.0, 0.004, 0.05);
 
-    // Holes strictly inside.
-    for (const auto& hole : holes) {
-        for (const auto& hp : hole) {
-            const PointLoc l = locatePointInPath(hp, preview, 1e-8);
-            if (l != PointLoc::Inside) {
-                error = "The generated contour does not strictly enclose every selected hole.";
-                return false;
-            }
-        }
-        for (std::size_t i = 0; i < hole.size(); ++i) {
-            const V2& a = hole[i];
-            const V2& b = hole[(i + 1) % hole.size()];
-            for (std::size_t j = 0; j < preview.size(); ++j) {
-                const V2& c = preview[j];
-                const V2& d = preview[(j + 1) % preview.size()];
-                if (segmentsIntersect(a, b, c, d, 1e-10)) {
-                    error = "The generated contour crosses a selected hole.";
-                    return false;
-                }
-            }
-        }
-    }
-
-    // Obstacles strictly outside.
-    for (const auto& obs : obstacles) {
-        for (const auto& op : obs.pts) {
-            if (locatePointInPath(op, preview, 1e-8) != PointLoc::Outside) {
-                error = "An obstacle is not strictly outside the generated contour.";
-                return false;
-            }
-        }
-        const std::size_t nseg = obs.closed ? obs.pts.size() : obs.pts.size() - 1;
-        for (std::size_t i = 0; i < nseg; ++i) {
-            const V2& a = obs.pts[i];
-            const V2& b = obs.pts[(i + 1) % obs.pts.size()];
-            for (std::size_t j = 0; j < preview.size(); ++j) {
-                const V2& c = preview[j];
-                const V2& d = preview[(j + 1) % preview.size()];
-                if (segmentsIntersect(a, b, c, d, 1e-10)) {
-                    error = "The generated contour crosses an obstacle.";
-                    return false;
-                }
-            }
-        }
-    }
-
-    // Clearance validation on generated parts, allowing guide endpoints a small
-    // transition zone (guide edges themselves may be closer than d by design).
-    const double blendRadius = std::max(p.hf * 2.0, p.sampleTol * 8.0);
-    const double required = std::max(0.0, p.d - p.clearTol);
-    for (std::size_t i = 0; i < preview.size(); ++i) {
-        if (pointIsGuide[i]) {
-            continue;
-        }
-        const V2& pt = preview[i];
-        bool nearGuideEndpoint = false;
+    auto checkPoint = [&](const V2& p) -> bool {
         for (const auto& gp : guideEndpoints) {
-            if (dist(pt, gp) <= blendRadius) {
-                nearGuideEndpoint = true;
-                break;
+            if (dist(p, gp) <= blendRadius) {
+                return true;
             }
-        }
-        if (nearGuideEndpoint) {
-            continue;
         }
         for (const auto& hole : holes) {
-            const double dd = pointPolylineDistance(pt, hole, true);
-            if (dd < required) {
+            if (pointDistanceToHoleLoop(p, hole) < required) {
                 error = "The generated contour is closer than the offset distance to a hole.";
                 return false;
             }
         }
         for (const auto& obs : obstacles) {
-            const double dd = pointPolylineDistance(pt, obs.pts, obs.closed);
-            if (dd < required) {
-                error = "The generated contour is closer than the offset distance to an obstacle.";
+            if (pointDistanceToPrimitive(p, obs.prim) < required) {
+                error = "Smoothing radius is too large: the contour gets closer than the "
+                        "offset distance to an obstacle.";
+                return false;
+            }
+        }
+        return true;
+    };
+
+    for (const auto& seg : contour.segs) {
+        if (seg.isGuide) {
+            continue;
+        }
+        if (seg.fullCircle) {
+            const int n = std::clamp(
+                static_cast<int>(std::ceil(seg.length() / step)),
+                64,
+                2048
+            );
+            for (int i = 0; i < n; ++i) {
+                const double a = kTwoPi * static_cast<double>(i) / static_cast<double>(n);
+                if (!checkPoint(arcPoint(seg.center, seg.radius, a))) {
+                    return false;
+                }
+            }
+            continue;
+        }
+        const int n = std::clamp(
+            static_cast<int>(std::ceil(seg.length() / step)),
+            1,
+            2048
+        );
+        for (int i = 0; i <= n; ++i) {
+            const double t = static_cast<double>(i) / static_cast<double>(n);
+            V2 p;
+            if (seg.isArc) {
+                const double span = seg.a1 - seg.a0;
+                const double a = seg.forward ? seg.a0 + span * t : seg.a1 - span * t;
+                p = arcPoint(seg.center, seg.radius, a);
+            }
+            else {
+                p = seg.start + (seg.end - seg.start) * t;
+            }
+            if (!checkPoint(p)) {
                 return false;
             }
         }
     }
     return true;
+}
+
+bool validateFinalHolesAndObstacles(
+    const TopoDS_Face& finalFace,
+    const TopoDS_Wire& outerWire,
+    const std::vector<HoleLoop>& holes,
+    const std::vector<ObstacleCurve>& obstacles,
+    double smoothing,
+    std::string& error
+)
+{
+    for (const auto& hole : holes) {
+        for (const auto& p : hole.poly) {
+            const PointLoc loc = classifyPointInFace(finalFace, p, 1e-7);
+            if (loc == PointLoc::On) {
+                error = "The generated contour crosses a selected hole.";
+                return false;
+            }
+            if (loc != PointLoc::Inside) {
+                error = "The generated contour does not strictly enclose every selected hole.";
+                return false;
+            }
+        }
+    }
+    for (const auto& obs : obstacles) {
+        std::string reason;
+        bool bad = false;
+        for (const auto& p : obs.pts) {
+            const PointLoc loc = classifyPointInFace(finalFace, p, 1e-7);
+            if (loc == PointLoc::Inside) {
+                reason = "An obstacle lies inside the generated contour.";
+                bad = true;
+                break;
+            }
+            if (loc == PointLoc::On) {
+                reason = "The contour touches an obstacle.";
+                bad = true;
+                break;
+            }
+        }
+        if (!bad) {
+            TopoDS_Shape obsShape;
+            std::string shapeError;
+            if (makeObstacleShape(obs, obsShape, shapeError)) {
+                try {
+                    BRepExtrema_DistShapeShape dist(obsShape, outerWire);
+                    dist.Perform();
+                    if (dist.IsDone() && dist.NbSolution() > 0 && dist.Value() <= 1e-6) {
+                        reason = "Obstacles intersect the generated contour.";
+                        bad = true;
+                    }
+                }
+                catch (...) {
+                    error = kGeomOperationError;
+                    return false;
+                }
+            }
+        }
+        if (bad) {
+            if (smoothing > 1e-10) {
+                error = "Smoothing radius is too large or an obstacle conflicts with the "
+                        "contour: "
+                    + reason;
+            }
+            else {
+                error = reason;
+            }
+            return false;
+        }
+    }
+    return true;
+}
+
+// ---------------------------------------------------------------------------
+// Exact conflict checks and main flow helpers
+
+bool guideTouchesHolesExact(
+    const GuideInput& guide,
+    const std::vector<HoleLoop>& holes,
+    double diag,
+    std::string& error,
+    bool& touches
+)
+{
+    touches = false;
+    const double tol = std::max(1e-7, diag * 1e-9);
+    std::vector<TopoDS_Face> holeFaces;
+    holeFaces.reserve(holes.size());
+    for (const auto& hole : holes) {
+        TopoDS_Face face;
+        if (!makeHoleLoopFace(hole, face, error)) {
+            return false;
+        }
+        holeFaces.push_back(face);
+    }
+    for (const auto& op : guide.prims) {
+        std::vector<V2> samples;
+        if (op.prim.kind == Primitive::Kind::Line) {
+            samples = {op.start(), (op.start() + op.end()) * 0.5, op.end()};
+        }
+        else if (op.prim.kind == Primitive::Kind::Arc) {
+            const double span = op.prim.a1 - op.prim.a0;
+            for (double t : {0.0, 0.25, 0.5, 0.75, 1.0}) {
+                samples.push_back(arcPoint(op.prim, op.prim.a0 + span * t));
+            }
+            samples.push_back(op.start());
+            samples.push_back(op.end());
+        }
+        else {
+            const int n = 16;
+            for (int i = 0; i < n; ++i) {
+                samples.push_back(
+                    arcPoint(op.prim, kTwoPi * static_cast<double>(i) / static_cast<double>(n))
+                );
+            }
+        }
+        for (const auto& face : holeFaces) {
+            for (const auto& p : samples) {
+                if (classifyPointInFace(face, p, 1e-7) != PointLoc::Outside) {
+                    touches = true;
+                    return true;
+                }
+            }
+            TopoDS_Edge edge;
+            if (!makeEdgeForOrientedPrimitive(op, edge, error)) {
+                return false;
+            }
+            try {
+                BRepExtrema_DistShapeShape dist(edge, face);
+                dist.Perform();
+                if (dist.IsDone() && dist.NbSolution() > 0 && dist.Value() <= tol) {
+                    touches = true;
+                    return true;
+                }
+            }
+            catch (...) {
+                error = kGeomOperationError;
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+bool guideTouchesObstaclesExact(
+    const GuideInput& guide,
+    const std::vector<ObstacleCurve>& obstacles,
+    double diag,
+    std::string& error,
+    bool& touches
+)
+{
+    touches = false;
+    if (obstacles.empty()) {
+        return true;
+    }
+    const double tol = std::max(1e-7, diag * 1e-9);
+    std::vector<TopoDS_Shape> obstacleShapes;
+    obstacleShapes.reserve(obstacles.size());
+    for (const auto& obs : obstacles) {
+        TopoDS_Shape shape;
+        if (!makeObstacleShape(obs, shape, error)) {
+            return false;
+        }
+        obstacleShapes.push_back(shape);
+    }
+    for (const auto& op : guide.prims) {
+        TopoDS_Edge edge;
+        if (!makeEdgeForOrientedPrimitive(op, edge, error)) {
+            return false;
+        }
+        for (const auto& shape : obstacleShapes) {
+            try {
+                BRepExtrema_DistShapeShape dist(edge, shape);
+                dist.Perform();
+                if (dist.IsDone() && dist.NbSolution() > 0 && dist.Value() <= tol) {
+                    touches = true;
+                    return true;
+                }
+            }
+            catch (...) {
+                error = kGeomOperationError;
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+VPath sampleGuideLeftOffset(const GuideWork& g, double hf, int count)
+{
+    VPath out;
+    if (g.prims.empty() || count <= 0) {
+        return out;
+    }
+    struct Piece
+    {
+        const OrientedPrimitive* op = nullptr;
+        double startLen = 0.0;
+        double endLen = 0.0;
+    };
+    std::vector<Piece> pieces;
+    pieces.reserve(g.prims.size());
+    double total = 0.0;
+    for (const auto& op : g.prims) {
+        const double len = std::max(op.length(), 0.0);
+        Piece piece;
+        piece.op = &op;
+        piece.startLen = total;
+        total += len;
+        piece.endLen = total;
+        if (len > 1e-14) {
+            pieces.push_back(piece);
+        }
+    }
+    if (pieces.empty() || total <= 1e-12) {
+        return out;
+    }
+    out.reserve(static_cast<std::size_t>(std::max(count, 2)));
+    const int samples = std::max(count, 2);
+    for (int k = 0; k < samples; ++k) {
+        const double target = total * static_cast<double>(k) / static_cast<double>(samples - 1);
+        const Piece* piece = &pieces.back();
+        for (const auto& candidate : pieces) {
+            if (target <= candidate.endLen + 1e-12) {
+                piece = &candidate;
+                break;
+            }
+        }
+        const double len = std::max(piece->endLen - piece->startLen, 1e-15);
+        const double t = std::clamp((target - piece->startLen) / len, 0.0, 1.0);
+        V2 p;
+        V2 tangent;
+        orientedPrimitivePointTangent(*piece->op, t, p, tangent);
+        out.push_back(p + leftNormal(tangent) * hf);
+    }
+    return out;
+}
+
+bool capsuleClearOfObstacles(
+    const V2& a,
+    const V2& b,
+    double radius,
+    const std::vector<ObstacleCurve>& obstacles,
+    double gap,
+    std::string& error,
+    bool& clear
+)
+{
+    clear = true;
+    if (obstacles.empty()) {
+        return true;
+    }
+    TopoDS_Face capsule;
+    if (!makeCapsuleFace(a, b, radius, capsule, error)) {
+        return false;
+    }
+    for (const auto& obs : obstacles) {
+        TopoDS_Shape obsShape;
+        if (!makeObstacleShape(obs, obsShape, error)) {
+            return false;
+        }
+        try {
+            BRepExtrema_DistShapeShape dist(capsule, obsShape);
+            dist.Perform();
+            if (dist.IsDone() && dist.NbSolution() > 0 && dist.Value() < gap - 1e-9) {
+                clear = false;
+                return true;
+            }
+        }
+        catch (...) {
+            error = kGeomOperationError;
+            return false;
+        }
+    }
+    return true;
+}
+
+bool closestPointOnRegionBoundary(
+    const Region& region,
+    const V2& q,
+    double& distance,
+    V2& target,
+    std::string& error
+)
+{
+    distance = std::numeric_limits<double>::infinity();
+    bool found = false;
+    try {
+        BRepBuilderAPI_MakeVertex mkVertex(toPnt(q));
+        if (!mkVertex.IsDone()) {
+            error = kGeomOperationError;
+            return false;
+        }
+        const TopoDS_Shape vertex = mkVertex.Vertex();
+        for (const auto& face : region.faces) {
+            BRepExtrema_DistShapeShape dist(vertex, face);
+            dist.Perform();
+            if (!dist.IsDone() || dist.NbSolution() <= 0) {
+                continue;
+            }
+            const double value = dist.Value();
+            if (value < distance) {
+                const gp_Pnt p = dist.PointOnShape2(1);
+                if (std::isfinite(p.X()) && std::isfinite(p.Y())) {
+                    distance = value;
+                    target = {p.X(), p.Y()};
+                    found = true;
+                }
+            }
+        }
+    }
+    catch (...) {
+        error = kGeomOperationError;
+        return false;
+    }
+    return found;
+}
+
+bool pointInsideAnyFace(const Region& region, const V2& p, double tol)
+{
+    for (const auto& face : region.faces) {
+        if (classifyPointInFace(face, p, tol) == PointLoc::Inside) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool contourSegmentPointAt(const ContourSegment& seg, double t, V2& out)
+{
+    if (seg.fullCircle || (seg.isArc && seg.fullCircle)) {
+        out = arcPoint(seg.center, seg.radius, kTwoPi * t);
+        return true;
+    }
+    if (seg.isArc) {
+        const double span = seg.a1 - seg.a0;
+        const double a = seg.forward ? seg.a0 + span * t : seg.a1 - span * t;
+        out = arcPoint(seg.center, seg.radius, a);
+        return true;
+    }
+    out = seg.start + (seg.end - seg.start) * t;
+    return true;
+}
+
+bool splitContourAtPoints(Contour& contour, const std::vector<V2>& points, double tol)
+{
+    if (points.empty() || contour.singleCircle || contour.segs.empty()) {
+        return true;
+    }
+    std::vector<ContourSegment> result;
+    result.reserve(contour.segs.size() + points.size());
+    for (const auto& seg : contour.segs) {
+        if (seg.fullCircle) {
+            result.push_back(seg);
+            continue;
+        }
+        if (!seg.isArc) {
+            const V2 start = seg.start;
+            const V2 end = seg.end;
+            const double len = dist(start, end);
+            if (len <= 1e-12) {
+                continue;
+            }
+            std::vector<double> ts;
+            for (const auto& p : points) {
+                if (dist(p, start) <= tol * 2.0 || dist(p, end) <= tol * 2.0) {
+                    continue;
+                }
+                const ClosestPoint cp = closestOnSegment(p, start, end);
+                if (cp.distance > tol) {
+                    continue;
+                }
+                const double along = cp.t * len;
+                if (along <= tol || len - along <= tol) {
+                    continue;
+                }
+                ts.push_back(cp.t);
+            }
+            std::sort(ts.begin(), ts.end());
+            std::vector<double> uniqueTs;
+            for (double t : ts) {
+                if (uniqueTs.empty() || t - uniqueTs.back() > 1e-9) {
+                    uniqueTs.push_back(t);
+                }
+            }
+            if (uniqueTs.empty()) {
+                result.push_back(seg);
+                continue;
+            }
+            double prev = 0.0;
+            for (double t : uniqueTs) {
+                ContourSegment piece = seg;
+                piece.start = start + (end - start) * prev;
+                piece.end = start + (end - start) * t;
+                piece.p0 = piece.start;
+                piece.p1 = piece.end;
+                result.push_back(piece);
+                prev = t;
+            }
+            ContourSegment last = seg;
+            last.start = start + (end - start) * prev;
+            last.end = end;
+            last.p0 = last.start;
+            last.p1 = last.end;
+            result.push_back(last);
+            continue;
+        }
+
+        const double span = seg.a1 - seg.a0;
+        if (!(span > 1e-12) || !(seg.radius > 1e-12)) {
+            continue;
+        }
+        std::vector<double> deltas;
+        for (const auto& p : points) {
+            if (dist(p, seg.start) <= tol * 2.0 || dist(p, seg.end) <= tol * 2.0) {
+                continue;
+            }
+            const double radial = std::abs(dist(p, seg.center) - seg.radius);
+            if (radial > tol) {
+                continue;
+            }
+            const double ang = std::atan2(p.y - seg.center.y, p.x - seg.center.x);
+            const double delta = normalizeAngle(ang - seg.a0);
+            if (delta <= 1e-10 || delta >= span - 1e-10) {
+                continue;
+            }
+            if (seg.radius * delta <= tol || seg.radius * (span - delta) <= tol) {
+                continue;
+            }
+            deltas.push_back(delta);
+        }
+        std::sort(deltas.begin(), deltas.end());
+        std::vector<double> uniqueDeltas;
+        for (double d : deltas) {
+            if (uniqueDeltas.empty() || d - uniqueDeltas.back() > 1e-9) {
+                uniqueDeltas.push_back(d);
+            }
+        }
+        if (uniqueDeltas.empty()) {
+            result.push_back(seg);
+            continue;
+        }
+        std::vector<std::pair<double, double>> intervals;
+        intervals.reserve(uniqueDeltas.size() + 1);
+        double prev = 0.0;
+        for (double d : uniqueDeltas) {
+            intervals.emplace_back(prev, d);
+            prev = d;
+        }
+        intervals.emplace_back(prev, span);
+        if (!seg.forward) {
+            std::reverse(intervals.begin(), intervals.end());
+        }
+        for (const auto& [d0, d1] : intervals) {
+            const double width = d1 - d0;
+            if (width <= 1e-12) {
+                continue;
+            }
+            ContourSegment piece = seg;
+            const double b0 = seg.a0 + d0;
+            piece.a0 = normalizeAngle(b0);
+            piece.a1 = piece.a0 + width;
+            piece.p0 = arcPoint(piece.center, piece.radius, piece.a0);
+            piece.p1 = arcPoint(piece.center, piece.radius, piece.a1);
+            piece.start = piece.forward ? piece.p0 : piece.p1;
+            piece.end = piece.forward ? piece.p1 : piece.p0;
+            result.push_back(piece);
+        }
+    }
+    contour.segs = std::move(result);
+    return !contour.segs.empty();
+}
+
+double signedAngleNear(double target, double reference)
+{
+    return std::atan2(std::sin(target - reference), std::cos(target - reference));
+}
+
+void snapContourGuideEndpoints(
+    Contour& contour,
+    const std::vector<V2>& guideEndpoints,
+    double snapTol
+)
+{
+    if (guideEndpoints.empty() || contour.singleCircle) {
+        return;
+    }
+    auto nearestGuideEndpoint = [&](const V2& p, V2& out) {
+        double best = snapTol;
+        bool found = false;
+        for (const auto& gp : guideEndpoints) {
+            const double d = dist(p, gp);
+            if (d <= best) {
+                best = d;
+                out = gp;
+                found = true;
+            }
+        }
+        return found;
+    };
+    for (auto& seg : contour.segs) {
+        if (seg.fullCircle) {
+            continue;
+        }
+        V2 snapped;
+        if (!seg.isArc) {
+            if (nearestGuideEndpoint(seg.start, snapped)) {
+                seg.start = snapped;
+            }
+            if (nearestGuideEndpoint(seg.end, snapped)) {
+                seg.end = snapped;
+            }
+            seg.p0 = seg.start;
+            seg.p1 = seg.end;
+            continue;
+        }
+        auto snapArcEndpoint = [&](bool atStart, const V2& target) {
+            const bool canonicalStartTouched = (atStart == seg.forward);
+            const double oldAngle = canonicalStartTouched ? seg.a0 : seg.a1;
+            const double targetAngle = std::atan2(
+                target.y - seg.center.y,
+                target.x - seg.center.x
+            );
+            const double diff = signedAngleNear(targetAngle, oldAngle);
+            const double span = seg.a1 - seg.a0;
+            if (canonicalStartTouched) {
+                seg.a0 += diff;
+                if (seg.a1 <= seg.a0 + 1e-12) {
+                    seg.a0 = seg.a1 - span;
+                }
+            }
+            else {
+                seg.a1 += diff;
+                if (seg.a1 <= seg.a0 + 1e-12) {
+                    seg.a1 = seg.a0 + span;
+                }
+            }
+        };
+        if (nearestGuideEndpoint(seg.start, snapped)) {
+            snapArcEndpoint(true, snapped);
+        }
+        if (nearestGuideEndpoint(seg.end, snapped)) {
+            snapArcEndpoint(false, snapped);
+        }
+        const double shiftedA0 = normalizeAngle(seg.a0);
+        const double span = seg.a1 - seg.a0;
+        seg.a0 = shiftedA0;
+        seg.a1 = shiftedA0 + span;
+        seg.p0 = arcPoint(seg.center, seg.radius, seg.a0);
+        seg.p1 = arcPoint(seg.center, seg.radius, seg.a1);
+        seg.start = seg.forward ? seg.p0 : seg.p1;
+        seg.end = seg.forward ? seg.p1 : seg.p0;
+    }
+}
+
+bool segmentOnGuidePrimitive(const ContourSegment& seg, const Primitive& prim, double tol)
+{
+    if (seg.fullCircle) {
+        return false;
+    }
+    const std::array<double, 5> fractions {0.0, 0.25, 0.5, 0.75, 1.0};
+    for (double t : fractions) {
+        V2 p;
+        contourSegmentPointAt(seg, t, p);
+        if (pointDistanceToPrimitive(p, prim) > tol) {
+            return false;
+        }
+    }
+    return true;
+}
+
+void markGuideSegments(Contour& contour, const std::vector<GuideWork>& guides, double tol)
+{
+    for (auto& seg : contour.segs) {
+        seg.isGuide = false;
+        if (seg.fullCircle) {
+            continue;
+        }
+        for (const auto& g : guides) {
+            bool matched = false;
+            for (const auto& op : g.prims) {
+                if (segmentOnGuidePrimitive(seg, op.prim, tol)) {
+                    matched = true;
+                    break;
+                }
+            }
+            if (matched) {
+                seg.isGuide = true;
+                break;
+            }
+        }
+    }
+}
+
+bool buildPreviewContour(
+    const Contour& contour,
+    double step,
+    std::vector<Base::Vector3d>& preview,
+    std::string& error
+)
+{
+    preview.clear();
+    if (contour.segs.empty()) {
+        error = "Generated contour is degenerate.";
+        return false;
+    }
+    const double safeStep = std::clamp(step, 1e-3, 0.05);
+    if (contour.singleCircle) {
+        const auto& seg = contour.segs.front();
+        const int n = std::clamp(
+            static_cast<int>(std::ceil(kTwoPi * seg.radius / safeStep)),
+            64,
+            512
+        );
+        preview.reserve(static_cast<std::size_t>(n));
+        for (int i = 0; i < n; ++i) {
+            const V2 p = arcPoint(
+                seg.center,
+                seg.radius,
+                kTwoPi * static_cast<double>(i) / static_cast<double>(n)
+            );
+            preview.emplace_back(p.x, p.y, 0.0);
+        }
+        return true;
+    }
+    std::size_t total = 0;
+    for (const auto& seg : contour.segs) {
+        int n = 1;
+        if (seg.isArc) {
+            const double span = seg.fullCircle ? kTwoPi : (seg.a1 - seg.a0);
+            n = arcSampleCount(seg.radius, span, safeStep * 0.5);
+            if (seg.fullCircle) {
+                n = std::max(n, 48);
+            }
+            n = std::clamp(n, 2, 256);
+        }
+        else {
+            n = std::clamp(
+                static_cast<int>(std::ceil(seg.length() / safeStep)),
+                1,
+                64
+            );
+        }
+        total += static_cast<std::size_t>(n);
+    }
+    preview.reserve(total);
+    for (const auto& seg : contour.segs) {
+        int n = 1;
+        if (seg.isArc) {
+            const double span = seg.fullCircle ? kTwoPi : (seg.a1 - seg.a0);
+            n = arcSampleCount(seg.radius, span, safeStep * 0.5);
+            if (seg.fullCircle) {
+                n = std::max(n, 48);
+            }
+            n = std::clamp(n, 2, 256);
+        }
+        else {
+            n = std::clamp(
+                static_cast<int>(std::ceil(seg.length() / safeStep)),
+                1,
+                64
+            );
+        }
+        for (int i = 0; i < n; ++i) {
+            const double t = static_cast<double>(i) / static_cast<double>(n);
+            V2 p;
+            contourSegmentPointAt(seg, t, p);
+            preview.emplace_back(p.x, p.y, 0.0);
+        }
+    }
+    if (preview.size() < 3) {
+        error = "Generated contour is degenerate.";
+        return false;
+    }
+    return true;
+}
+
+std::vector<std::unique_ptr<Part::Geometry>> buildEnvelopeGeometry(
+    const Contour& contour,
+    std::string& error
+)
+{
+    std::vector<std::unique_ptr<Part::Geometry>> out;
+    if (contour.segs.empty()) {
+        error = "Generated contour is degenerate.";
+        return out;
+    }
+    if (contour.singleCircle) {
+        const auto& seg = contour.segs.front();
+        auto circle = std::make_unique<Part::GeomCircle>();
+        circle->setCenter(Base::Vector3d(seg.center.x, seg.center.y, 0.0));
+        circle->setRadius(seg.radius);
+        out.push_back(std::move(circle));
+        return out;
+    }
+    for (const auto& seg : contour.segs) {
+        if (seg.isGuide) {
+            continue;
+        }
+        if (seg.isArc) {
+            if (seg.fullCircle) {
+                auto circle = std::make_unique<Part::GeomCircle>();
+                circle->setCenter(Base::Vector3d(seg.center.x, seg.center.y, 0.0));
+                circle->setRadius(seg.radius);
+                out.push_back(std::move(circle));
+                continue;
+            }
+            double a0 = normalizeAngle(seg.a0);
+            double span = seg.a1 - seg.a0;
+            double a1 = a0 + span;
+            try {
+                Handle(Geom_Circle) basis = new Geom_Circle(
+                    makeGpCircle(seg.center, seg.radius)
+                );
+                Handle(Geom_TrimmedCurve) trimmed = new Geom_TrimmedCurve(basis, a0, a1);
+                auto arc = std::make_unique<Part::GeomArcOfCircle>();
+                arc->setHandle(trimmed);
+                arc->reverseIfReversed();
+                out.push_back(std::move(arc));
+            }
+            catch (...) {
+                error = kGeomOperationError;
+                return {};
+            }
+        }
+        else {
+            if (dist(seg.start, seg.end) <= 1e-12) {
+                continue;
+            }
+            auto line = std::make_unique<Part::GeomLineSegment>();
+            line->setPoints(
+                Base::Vector3d(seg.start.x, seg.start.y, 0.0),
+                Base::Vector3d(seg.end.x, seg.end.y, 0.0)
+            );
+            out.push_back(std::move(line));
+        }
+    }
+    return out;
 }
 
 }  // namespace
@@ -2710,45 +4370,51 @@ SmoothEnvelopeResult computeSmoothEnvelope(
     double sampleTol = 0.005;
     double connTol = 1e-4;
     std::string error;
-    if (!prepareSketch(
-            sketch,
-            selectedGeoIds,
-            distance,
-            prepared,
-            error,
-            sampleTol,
-            connTol
-        )) {
+    if (!prepareSketch(sketch, selectedGeoIds, prepared, error, sampleTol, connTol)) {
         result.error = error;
         return result;
     }
     (void)connTol;
 
-    BuildParams p;
-    p.d = distance;
-    p.r = smoothing;
-    p.diag = prepared.diagonal;
-    p.sampleTol = sampleTol;
-    p.buildMargin = std::max(0.0015, sampleTol * 2.2);
-    p.arcTol = std::min(sampleTol, std::max(1e-4, p.buildMargin * 0.08));
-    p.fitTol = std::max(0.0005, sampleTol * 0.5);
-    p.dClear = distance + p.buildMargin;
-    p.hf = 0.5 * p.dClear;
-    p.guideTol = std::max(0.0015, sampleTol * 4.0);
-    p.clearTol = std::max(1e-4, sampleTol * 0.35);
-    p.connEps = std::max(1e-5, sampleTol * 0.05);
-    const double areaEps = std::max(1e-8, std::pow(std::max(p.guideTol * 0.1, 1e-5), 2));
+    const double d = distance;
+    const double r = smoothing;
+    const double diag = prepared.diagonal;
+    const double margin = std::max(0.001, sampleTol);
+    const double hf = 0.5 * d;
+    const double clearTol = std::max(1e-4, sampleTol * 0.35);
+    const double connEps = std::max(1e-5, sampleTol * 0.05);
+    const double guideTol = std::max(1e-4, std::min(0.01, sampleTol * 0.5));
 
-    // Fill the union of selected holes (nested/overlapping selection).
-    VPaths holes = clipperUnion(prepared.holePolygons, areaEps);
-    if (holes.empty()) {
+    // Build the filled union of selected holes.
+    std::vector<TopoDS_Face> individualHoleFaces;
+    individualHoleFaces.reserve(prepared.holes.size());
+    for (const auto& hole : prepared.holes) {
+        TopoDS_Face face;
+        if (!makeHoleLoopFace(hole, face, error)) {
+            result.error = error;
+            return result;
+        }
+        individualHoleFaces.push_back(face);
+    }
+    Region holeRegion;
+    if (!makeRegionFromFaces(individualHoleFaces, diag, holeRegion, error)) {
+        result.error = error;
+        return result;
+    }
+    if (holeRegion.empty()) {
         result.error = "Selected hole loops are degenerate.";
         return result;
     }
+    const VPaths holePolys = holePolygons(prepared.holes);
 
     // Basic conflict checks between input categories.
     for (const auto& guide : prepared.guides) {
-        if (guideIntersectsHole(guide, holes, 1e-8)) {
+        bool touchesHole = false;
+        if (!guideTouchesHolesExact(guide, prepared.holes, diag, error, touchesHole)) {
+            result.error = error;
+            return result;
+        }
+        if (touchesHole) {
             result.error = "A guide edge crosses or touches a selected hole.";
             return result;
         }
@@ -2756,111 +4422,107 @@ SmoothEnvelopeResult computeSmoothEnvelope(
             result.error = "A selected guide edge is self-intersecting.";
             return result;
         }
-        if (guideIntersectsObstacle(guide, prepared.obstacles)) {
+        bool touchesObstacle = false;
+        if (!guideTouchesObstaclesExact(
+                guide,
+                prepared.obstacles,
+                diag,
+                error,
+                touchesObstacle
+            )) {
+            result.error = error;
+            return result;
+        }
+        if (touchesObstacle) {
             result.error = "A guide edge crosses or touches an obstacle.";
             return result;
         }
     }
     for (const auto& obs : prepared.obstacles) {
-        for (const auto& op : obs.pts) {
-            for (const auto& hole : holes) {
-                if (locatePointInPath(op, hole, 1e-8) != PointLoc::Outside) {
+        for (const auto& face : individualHoleFaces) {
+            for (const auto& p : obs.pts) {
+                const PointLoc loc = classifyPointInFace(face, p, std::max(1e-7, diag * 1e-9));
+                if (loc != PointLoc::Outside) {
                     result.error = "An obstacle lies inside or touches a selected hole.";
                     return result;
                 }
             }
-        }
-        const std::size_t nseg = obs.closed ? obs.pts.size() : obs.pts.size() - 1;
-        for (std::size_t j = 0; j < nseg; ++j) {
-            const V2& a = obs.pts[j];
-            const V2& b = obs.pts[(j + 1) % obs.pts.size()];
-            for (const auto& hole : holes) {
-                for (std::size_t k = 0; k < hole.size(); ++k) {
-                    if (segmentsIntersect(a, b, hole[k], hole[(k + 1) % hole.size()], 1e-9)) {
-                        result.error = "An obstacle intersects a selected hole.";
-                        return result;
-                    }
+            TopoDS_Shape obsShape;
+            if (!makeObstacleShape(obs, obsShape, error)) {
+                result.error = error;
+                return result;
+            }
+            try {
+                BRepExtrema_DistShapeShape dist(obsShape, face);
+                dist.Perform();
+                if (dist.IsDone() && dist.NbSolution() > 0
+                    && dist.Value() <= std::max(1e-7, diag * 1e-9)) {
+                    result.error = "An obstacle intersects a selected hole.";
+                    return result;
                 }
+            }
+            catch (...) {
+                result.error = kGeomOperationError;
+                return result;
             }
         }
     }
     double minHoleObstacle = std::numeric_limits<double>::infinity();
-    if (minimumObstacleHoleDistance(holes, prepared.obstacles, minHoleObstacle)
-        && minHoleObstacle < 2.0 * distance - 1e-7) {
-        result.error = "Not enough space between a selected hole and an obstacle (needs at least "
-                      "2 x offset distance).";
-        return result;
-    }
-
-    // Build inflated hole blobs.
-    VPaths holeBlobs;
-    for (const auto& hole : holes) {
-        VPaths inflated = clipperOffsetClosed(hole, p.dClear, p.arcTol);
-        for (auto& path : inflated) {
-            holeBlobs.push_back(std::move(path));
-        }
-    }
-    VPaths region = clipperUnion(holeBlobs, areaEps);
-    if (region.empty()) {
-        result.error = "Failed to offset the selected holes.";
-        return result;
-    }
-
-    // Forbidden curves used while bridging hole blobs.
-    std::vector<ForbiddenCurve> baseForbidden;
-    for (const auto& obs : prepared.obstacles) {
-        baseForbidden.push_back({obs.pts, obs.closed, p.dClear + p.hf});
-    }
-    for (const auto& guide : prepared.guides) {
-        baseForbidden.push_back({guide.pts, false, p.hf + p.connEps});
-    }
-
-    if (!connectComponents(
-            region,
-            baseForbidden,
-            p.hf,
-            p.arcTol,
-            areaEps,
-            p.connEps + p.arcTol,
+    if (!minimumObstacleHoleDistanceExact(
+            prepared.holes,
+            prepared.obstacles,
+            minHoleObstacle,
             error
         )) {
         result.error = error;
         return result;
     }
-
-    auto applyClosing = [&](const VPaths& input, double radius) -> VPaths {
-        if (radius <= 1e-10) {
-            return input;
-        }
-        VPaths expanded;
-        for (const auto& path : input) {
-            VPaths out = clipperOffsetClosed(path, radius, p.arcTol);
-            for (auto& q : out) {
-                expanded.push_back(std::move(q));
-            }
-        }
-        VPaths expandedUnion = clipperUnion(expanded, areaEps);
-        if (expandedUnion.empty()) {
-            return {};
-        }
-        VPaths closed;
-        for (const auto& path : expandedUnion) {
-            VPaths out = clipperOffsetClosed(path, -radius, p.arcTol);
-            for (auto& q : out) {
-                closed.push_back(std::move(q));
-            }
-        }
-        return clipperUnion(closed, areaEps);
-    };
-
-    VPaths baseSmooth = applyClosing(region, p.r);
-    if (baseSmooth.empty()) {
-        result.error = "Smoothing radius is too large for the selected geometry.";
+    if (std::isfinite(minHoleObstacle) && minHoleObstacle < 2.0 * d - 1e-7) {
+        result.error = "Not enough space between a selected hole and an obstacle (needs at least "
+                      "2 x offset distance).";
         return result;
     }
-    region = std::move(baseSmooth);
 
-    // Prepare guide geometry and orient each chain so the holes lie on its left.
+    // Inflate the hole region by the exact offset distance with exact round joins.
+    Region region;
+    if (!offsetRegion(holeRegion, d, diag, region, error)) {
+        result.error = error;
+        return result;
+    }
+    if (region.empty()) {
+        result.error = "Failed to offset the selected holes.";
+        return result;
+    }
+
+    // Forbidden curves used while bridging inflated hole components.
+    std::vector<ForbiddenCurve> baseForbidden;
+    for (const auto& obs : prepared.obstacles) {
+        baseForbidden.push_back({obs.pts, obs.closed, d + hf + margin});
+    }
+    for (const auto& guide : prepared.guides) {
+        baseForbidden.push_back({guide.pts, false, hf + connEps});
+    }
+    if (!connectComponents(region, baseForbidden, hf, diag, error)) {
+        result.error = error;
+        return result;
+    }
+
+    // Round valleys with a morphological closing.
+    if (r > 1e-10) {
+        Region smoothed;
+        if (!applyClosing(region, r, diag, smoothed, error)) {
+            result.error = error;
+            return result;
+        }
+        if (smoothed.empty()) {
+            result.error = "Smoothing radius is too large for the selected geometry.";
+            return result;
+        }
+        region = std::move(smoothed);
+    }
+
+    // Prepare exact guide strips and exterior cuts, orienting each chain so the
+    // selected holes lie on its left-hand side.
     std::vector<GuideWork> guides;
     guides.reserve(prepared.guides.size());
     for (const auto& gi : prepared.guides) {
@@ -2868,120 +4530,140 @@ SmoothEnvelopeResult computeSmoothEnvelope(
         g.pts = gi.pts;
         g.startTan = gi.startTan;
         g.endTan = gi.endTan;
-        buildGuideDerivedGeometry(g, p.hf, 0.0, p.arcTol);
-        if (leftSideScore(g, holes) < 0.0) {
-            reverseGuide(g);
+        g.prims = gi.prims;
+        if (leftSideScoreWork(g, holePolys) < 0.0) {
+            reverseGuideWork(g, sampleTol);
         }
-        const double cutWidth =
-            std::max(p.diag * 4.0, 100.0) + p.r * 4.0 + p.d * 4.0;
-        buildGuideDerivedGeometry(g, p.hf, cutWidth, p.arcTol);
-        if (g.cut.size() < 3 || g.strip.size() < 3) {
-            result.error = "Failed to construct geometry around a guide edge.";
+        const double cutWidth = std::max(diag * 4.0, 100.0) + r * 4.0 + d * 4.0;
+        if (!buildGuideDerivedGeometry(g, hf, cutWidth, diag, sampleTol, error)) {
+            result.error = error;
             return result;
         }
         guides.push_back(std::move(g));
     }
 
-    // Process guides: cut the exterior side, fill the interior side toward the
-    // existing region, and cut again so the guide itself stays exactly exposed.
-    std::vector<ForbiddenCurve> guideObstacles;
-    for (const auto& obs : prepared.obstacles) {
-        guideObstacles.push_back({obs.pts, obs.closed, p.hf + p.connEps});
-    }
-    VPaths processedCuts;
+    // Apply guides one by one: cut the exterior side, attach the interior strip
+    // to the existing region with exact capsule bridges, then re-cut so the
+    // guide itself remains exposed.
+    std::vector<Region> processedCuts;
+    processedCuts.reserve(guides.size());
     for (auto& g : guides) {
-        region = clipperDifference(region, {g.cut}, areaEps);
+        Region cutResult;
+        if (!cutRegion(region, g.cutRegion, diag, cutResult, error)) {
+            result.error = error;
+            return result;
+        }
+        region = std::move(cutResult);
         if (region.empty()) {
             result.error = "A guide edge cuts away the entire envelope.";
             return result;
         }
-        if (!keepHoleComponents(region, holes, 1e-8, error)) {
+        if (!keepHoleComponents(region, prepared.holes, error)) {
             result.error = error;
             return result;
         }
-        processedCuts.push_back(g.cut);
+        processedCuts.push_back(g.cutRegion);
+
         const int sampleCount = std::clamp(
-            static_cast<int>(std::ceil(g.length / std::max(p.hf * 0.75, 1e-6))),
+            static_cast<int>(std::ceil(g.length / std::max(hf * 0.75, 1e-6))),
             2,
             600
         );
-        const VPath undersideSamples = samplePolylineByCount(g.underside, sampleCount);
-        VPaths additions;
-        additions.push_back(g.strip);
-        VPaths bridgeSegments;
-        for (const auto& q : undersideSamples) {
-            const PointLoc loc = locatePointInPaths(q, region, 1e-7);
-            if (loc == PointLoc::Inside) {
+        const VPath underside = sampleGuideLeftOffset(g, hf, sampleCount);
+        std::vector<TopoDS_Face> capsuleFaces;
+        for (const auto& q : underside) {
+            if (pointInsideAnyFace(region, q, 1e-7)) {
                 continue;
             }
-            // Closest boundary point on the current envelope.
             double best = std::numeric_limits<double>::infinity();
             V2 target;
-            for (const auto& rp : region) {
-                for (std::size_t i = 0; i < rp.size(); ++i) {
-                    ClosestPoint c = closestOnSegment(q, rp[i], rp[(i + 1) % rp.size()]);
-                    if (c.distance < best) {
-                        best = c.distance;
-                        target = c.point;
-                    }
+            if (!closestPointOnRegionBoundary(region, q, best, target, error)) {
+                if (!error.empty()) {
+                    result.error = error;
+                    return result;
                 }
+                continue;
             }
             if (!std::isfinite(best) || best <= 1e-9) {
                 continue;
             }
-            // The capsule around this bridge must not contain obstacle geometry.
-            if (!segmentClearOfForbidden(q, target, guideObstacles, 0.0)) {
+            bool clear = true;
+            if (!capsuleClearOfObstacles(
+                    q,
+                    target,
+                    hf,
+                    prepared.obstacles,
+                    connEps,
+                    error,
+                    clear
+                )) {
+                result.error = error;
+                return result;
+            }
+            if (!clear) {
                 continue;
             }
-            bridgeSegments.push_back({q, target});
-        }
-        if (!bridgeSegments.empty()) {
-            VPaths buffers = clipperOffsetOpen(bridgeSegments, p.hf, p.arcTol);
-            for (auto& bp : buffers) {
-                additions.push_back(std::move(bp));
+            TopoDS_Face capsule;
+            if (!makeCapsuleFace(q, target, hf, capsule, error)) {
+                result.error = error;
+                return result;
             }
+            capsuleFaces.push_back(capsule);
         }
-        VPaths support = clipperUnion(additions, areaEps);
-        VPaths merged = region;
-        merged.insert(merged.end(), support.begin(), support.end());
-        region = clipperUnion(merged, areaEps);
-        region = clipperDifference(region, processedCuts, areaEps);
+
+        std::vector<TopoDS_Face> additions = g.stripRegion.faces;
+        additions.insert(additions.end(), capsuleFaces.begin(), capsuleFaces.end());
+        Region support;
+        if (!makeRegionFromFaces(additions, diag, support, error)) {
+            result.error = error;
+            return result;
+        }
+        if (support.empty()) {
+            result.error = "Failed to construct geometry around a guide edge.";
+            return result;
+        }
+        Region merged;
+        if (!fuseRegions(region, support, diag, merged, error)) {
+            result.error = error;
+            return result;
+        }
+        region = std::move(merged);
+        if (!subtractCuts(region, processedCuts, diag, error)) {
+            result.error = error;
+            return result;
+        }
         if (region.empty()) {
             result.error = "A guide edge conflicts with the selected holes or obstacles.";
             return result;
         }
-        if (!keepHoleComponents(region, holes, 1e-8, error)) {
+        if (!keepHoleComponents(region, prepared.holes, error)) {
             result.error = error;
             return result;
         }
     }
 
-    // If some guide support did not yet reach the rest, connect remaining pieces.
+    // If guide support did not connect every remaining component, bridge them.
     if (region.size() > 1 && !guides.empty()) {
         std::vector<ForbiddenCurve> connectForbidden;
         for (const auto& obs : prepared.obstacles) {
-            connectForbidden.push_back({obs.pts, obs.closed, p.dClear + p.hf});
+            connectForbidden.push_back({obs.pts, obs.closed, d + hf + margin});
         }
         for (const auto& g : guides) {
-            connectForbidden.push_back({g.pts, false, p.hf - 1e-5});
+            connectForbidden.push_back({g.pts, false, std::max(0.0, hf - 1e-5)});
         }
-        if (!connectComponents(
-                region,
-                connectForbidden,
-                p.hf,
-                p.arcTol,
-                areaEps,
-                p.connEps + p.arcTol,
-                error
-            )) {
+        if (!connectComponents(region, connectForbidden, hf, diag, error)) {
             result.error = error;
             return result;
         }
     }
 
     // Final smoothing, then restore exact guide edges.
-    if (p.r > 1e-10) {
-        VPaths smoothed = applyClosing(region, p.r);
+    if (r > 1e-10) {
+        Region smoothed;
+        if (!applyClosing(region, r, diag, smoothed, error)) {
+            result.error = error;
+            return result;
+        }
         if (smoothed.empty()) {
             result.error = "Smoothing radius is too large for the selected geometry.";
             return result;
@@ -2989,308 +4671,121 @@ SmoothEnvelopeResult computeSmoothEnvelope(
         region = std::move(smoothed);
     }
     if (!guides.empty()) {
-        region = clipperDifference(region, processedCuts, areaEps);
+        if (!subtractCuts(region, processedCuts, diag, error)) {
+            result.error = error;
+            return result;
+        }
         if (region.empty()) {
             result.error = "Smoothing radius is too large to keep the guide edges on the contour.";
             return result;
         }
-        if (!keepHoleComponents(region, holes, 1e-8, error)) {
+        if (!keepHoleComponents(region, prepared.holes, error)) {
             result.error = error;
             return result;
         }
     }
-    region = keepOuterPaths(region, areaEps);
     if (region.size() != 1) {
         result.error = "Unable to form a single closed outer contour (obstacles or smoothing "
-                       "radius may split or enclose the region).";
+                      "radius may split or enclose the region).";
         return result;
     }
-    VPath boundary = sanitizePath(region.front(), true);
-    ensureCCW(boundary);
-    if (boundary.size() < 3) {
+
+    const TopoDS_Face finalFace = region.faces.front();
+    const TopoDS_Wire finalWire = BRepTools::OuterWire(finalFace);
+    if (finalWire.IsNull()) {
+        result.error = "Generated contour is degenerate.";
+        return result;
+    }
+    Contour contour;
+    if (!extractContourFromWire(finalWire, diag, contour, error)) {
+        result.error = error;
+        return result;
+    }
+    if (contour.segs.empty()) {
         result.error = "Generated contour is degenerate.";
         return result;
     }
 
-    // Guide exposure check.
+    std::vector<V2> guideEndpoints;
+    std::vector<V2> guideSplitPoints;
     for (const auto& g : guides) {
-        const VPath samplePts = samplePolylineByCount(
-            g.pts,
-            std::clamp(
-                static_cast<int>(std::ceil(g.length / std::max(p.sampleTol * 2.0, 1e-4))),
-                3,
-                120
-            )
-        );
-        for (std::size_t si = 0; si < samplePts.size(); ++si) {
-            const V2& pt = samplePts[si];
-            ClosestPoint cp = closestOnPolyline(pt, g.pts, false);
-            const std::size_t segIdx =
-                std::min(cp.segment, g.pts.size() >= 2 ? g.pts.size() - 2 : 0);
-            V2 dir = normalized(g.pts[segIdx + 1] - g.pts[segIdx]);
-            V2 ln = leftNormal(dir);
-            V2 rn = rightNormal(dir);
-            const double onBoundary = pointPolylineDistance(pt, boundary, true);
-            if (onBoundary > p.guideTol * 2.0) {
-                result.error = "A guide edge is not preserved on the final contour.";
-                return result;
-            }
-            // Endpoints lie at a corner of the contour; a perpendicular offset
-            // from an endpoint can land exactly on the end cap boundary.
-            if (si == 0 || si + 1 == samplePts.size()) {
-                continue;
-            }
-            const double epsIn = std::min(p.hf * 0.5, std::max(p.sampleTol, 1e-3));
-            const double epsOut = std::max(p.sampleTol * 0.25, 1e-4);
-            const PointLoc inLoc = locatePointInPath(pt + ln * epsIn, boundary, 1e-8);
-            const PointLoc outLoc = locatePointInPath(pt + rn * epsOut, boundary, 1e-8);
-            if (inLoc != PointLoc::Inside) {
-                result.error = "A guide edge has no contour interior on its inner side.";
-                return result;
-            }
-            if (outLoc != PointLoc::Outside) {
-                result.error = "A guide edge is covered on its outer side; check for overlapping "
-                               "guides or obstacles.";
-                return result;
-            }
+        if (g.prims.empty()) {
+            continue;
+        }
+        guideEndpoints.push_back(g.prims.front().start());
+        guideEndpoints.push_back(g.prims.back().end());
+        for (const auto& op : g.prims) {
+            guideSplitPoints.push_back(op.start());
+            guideSplitPoints.push_back(op.end());
         }
     }
-
-    // Check obstacles against the polygonal region before fitting.
-    if (obstacleInsideOrCrossingRegion(prepared.obstacles, region, 1e-8, error)) {
-        if (p.r > 1e-10) {
-            result.error = "Smoothing radius is too large or an obstacle conflicts with the "
-                           "contour: "
-                + error;
-        }
-        else {
-            result.error = error;
-        }
+    const double splitTol = std::max(1e-5, diag * 1e-8);
+    const double snapTol = std::max(1e-5, diag * 1e-7);
+    const double guideMatchTol = std::max(1e-5, diag * 1e-8);
+    if (!splitContourAtPoints(contour, guideSplitPoints, splitTol)) {
+        result.error = "Generated contour is degenerate.";
         return result;
     }
-    if (holeInsideRegion(holes, region, 1e-8, error)) {
+    snapContourGuideEndpoints(contour, guideEndpoints, snapTol);
+    markGuideSegments(contour, guides, guideMatchTol);
+
+    if (!validateGuideCoverageAndExposure(
+            contour,
+            guides,
+            finalFace,
+            hf,
+            sampleTol,
+            guideTol,
+            error
+        )) {
+        result.error = error;
+        return result;
+    }
+    if (!validateFinalHolesAndObstacles(
+            finalFace,
+            finalWire,
+            prepared.holes,
+            prepared.obstacles,
+            r,
+            error
+        )) {
+        result.error = error;
+        return result;
+    }
+    if (!validateContourClearance(
+            contour,
+            prepared.holes,
+            prepared.obstacles,
+            guideEndpoints,
+            d,
+            hf,
+            sampleTol,
+            clearTol,
+            error
+        )) {
         result.error = error;
         return result;
     }
 
-    // Ensure the polygonal boundary itself respects the requested clearance from
-    // obstacles (ignoring guide edges, which are explicitly allowed closer).
-    for (const auto& bp : boundary) {
-        bool onGuide = false;
-        for (const auto& g : guides) {
-            if (pointPolylineDistance(bp, g.pts, false) <= p.guideTol * 1.5) {
-                onGuide = true;
-                break;
-            }
-        }
-        if (onGuide) {
-            continue;
-        }
-        for (const auto& obs : prepared.obstacles) {
-            if (pointPolylineDistance(bp, obs.pts, obs.closed) < p.d - p.clearTol) {
-                result.error = "Smoothing radius is too large: the contour gets closer than the "
-                               "offset distance to an obstacle.";
-                return result;
-            }
-        }
-    }
-
-    const PathMetrics metrics = computePathMetrics(boundary);
-    if (metrics.total <= 1e-10) {
-        result.error = "Generated contour has zero length.";
+    result.generated = buildEnvelopeGeometry(contour, error);
+    if (!error.empty()) {
+        result.error = error;
+        result.generated.clear();
         return result;
     }
-
-    VPath previewPath;
-    std::vector<bool> previewIsGuide;
-
-    if (guides.empty()) {
-        auto curve = makeClosedSpline(boundary, p.fitTol, error);
-        if (!curve) {
-            result.error = error;
-            return result;
-        }
-        const int sampleCount = std::clamp(
-            static_cast<int>(std::ceil(metrics.total / std::max(p.sampleTol * 2.0, 1e-3))),
-            64,
-            600
-        );
-        previewPath = sampleCurvePolyline(curve.get(), sampleCount);
-        if (previewPath.size() > 2 && near(previewPath.front(), previewPath.back(), 1e-7)) {
-            previewPath.pop_back();
-        }
-        previewIsGuide.assign(previewPath.size(), false);
-        result.generated.push_back(withHiddenBSplineInfo(std::move(curve)));
-    }
-    else {
-        std::vector<GuideSpan> spans;
-        if (!extractGuideSpans(boundary, metrics, guides, p, spans, error)) {
-            result.error = error;
-            return result;
-        }
-        const double L = metrics.total;
-        std::vector<V2> guideEndpoints;
-        for (const auto& g : guides) {
-            guideEndpoints.push_back(g.pts.front());
-            guideEndpoints.push_back(g.pts.back());
-        }
-
-        // Build connectors in boundary order.
-        struct ConnectorData
-        {
-            VPath sample;
-            bool valid = false;
-        };
-        std::vector<ConnectorData> connectors(spans.size());
-        for (std::size_t i = 0; i < spans.size(); ++i) {
-            const std::size_t gi = spans[i].guideIndex;
-            const std::size_t ni = spans[(i + 1) % spans.size()].guideIndex;
-            double s0 = spans[i].endS;
-            double s1 = spans[(i + 1) % spans.size()].startS;
-            while (s1 < s0 - 1e-7) {
-                s1 += L;
-            }
-            const GuideWork& gOut = guides[gi];
-            const GuideWork& gIn = guides[ni];
-            const V2 startPt = gOut.pts.back();
-            const V2 endPt = gIn.pts.front();
-            if (dist(startPt, endPt) <= std::max(1e-4, p.sampleTol * 0.1)
-                && s1 - s0 <= std::max(p.guideTol * 4.0, 1e-3)) {
-                // Guides meet directly; no connector curve is needed.
-                connectors[i].sample = {startPt, endPt};
-                connectors[i].valid = true;
-                continue;
-            }
-            VPath raw =
-                extractClosedIntervalPoints(boundary, metrics, s0, s1, startPt, endPt);
-            VPath fitPts = buildConnectorFitPoints(
-                raw,
-                gOut.endTan,
-                gIn.startTan,
-                std::max(p.hf * 1.4, p.sampleTol * 8.0)
-            );
-            if (fitPts.size() < 2) {
-                result.error = "A generated connector between guide edges is degenerate.";
-                return result;
-            }
-            auto connector = makeOpenSpline(fitPts, gOut.endTan, gIn.startTan, p.fitTol, error);
-            if (!connector) {
-                result.error = error;
-                return result;
-            }
-            // Verify tangent directions at endpoints.
-            const double u0 = connector->getFirstParameter();
-            const double u1 = connector->getLastParameter();
-            const V2 cStartTan = curveTangentAt(connector.get(), u0);
-            const V2 cEndTan = curveTangentAt(connector.get(), u1);
-            if (dot(cStartTan, normalized(gOut.endTan)) < 0.999
-                || dot(cEndTan, normalized(gIn.startTan)) < 0.999) {
-                result.error = "Could not fit a tangent-continuous connector to the guide edges.";
-                return result;
-            }
-            const double cLen = dist(startPt, endPt) + polylineLength(fitPts, false);
-            const int sampleCount = std::clamp(
-                static_cast<int>(std::ceil(cLen / std::max(p.sampleTol * 2.0, 1e-3))),
-                24,
-                360
-            );
-            VPath sample = sampleCurvePolyline(connector.get(), sampleCount);
-            // Snap endpoints exactly to the guide endpoints.
-            if (!sample.empty()) {
-                sample.front() = startPt;
-                sample.back() = endPt;
-            }
-            connectors[i].sample = std::move(sample);
-            connectors[i].valid = true;
-            result.generated.push_back(withHiddenBSplineInfo(std::move(connector)));
-        }
-
-        // Assemble preview contour in the order guide0 -> connector0 -> guide1 ...
-        // Spans are already sorted along the boundary, so span i's guide starts
-        // the sequence.
-        for (std::size_t i = 0; i < spans.size(); ++i) {
-            const std::size_t gi = spans[i].guideIndex;
-            const GuideWork& g = guides[gi];
-            for (const auto& pt : g.pts) {
-                if (previewPath.empty() || !near(previewPath.back(), pt, 1e-8)) {
-                    previewPath.push_back(pt);
-                    previewIsGuide.push_back(true);
-                }
-            }
-            if (connectors[i].valid && connectors[i].sample.size() >= 2) {
-                for (std::size_t k = 1, end = connectors[i].sample.size() - 1; k < end; ++k) {
-                    const V2& pt = connectors[i].sample[k];
-                    if (previewPath.empty() || !near(previewPath.back(), pt, 1e-8)) {
-                        previewPath.push_back(pt);
-                        previewIsGuide.push_back(false);
-                    }
-                }
-            }
-        }
-        removeConsecutiveDuplicates(previewPath, 1e-8);
-        // Keep isGuide flags aligned with duplicate removal.
-        if (previewPath.size() != previewIsGuide.size()) {
-            // Re-synchronise conservatively by classifying each point against guides.
-            previewIsGuide.resize(previewPath.size(), false);
-            for (std::size_t i = 0; i < previewPath.size(); ++i) {
-                bool onGuide = false;
-                for (const auto& g : guides) {
-                    if (pointPolylineDistance(previewPath[i], g.pts, false)
-                        <= std::max(p.sampleTol * 0.5, 1e-6)) {
-                        onGuide = true;
-                        break;
-                    }
-                }
-                previewIsGuide[i] = onGuide;
-            }
-        }
-        // Remove any duplicated closing point; preview is an open cyclic list.
-        if (previewPath.size() > 2 && near(previewPath.front(), previewPath.back(), 1e-7)) {
-            previewPath.pop_back();
-            previewIsGuide.pop_back();
-        }
-
-        if (!validateOutputContour(
-                previewPath,
-                previewIsGuide,
-                holes,
-                prepared.obstacles,
-                guideEndpoints,
-                p,
-                error
-            )) {
-                result.error = error;
-                return result;
-            }
-    }
-
-    if (guides.empty()) {
-        // Validate the single closed spline preview as well.
-        std::vector<bool> flags(previewPath.size(), false);
-        std::string valError;
-        if (!validateOutputContour(
-                previewPath,
-                flags,
-                holes,
-                prepared.obstacles,
-                {},
-                p,
-                valError
-            )) {
-            result.error = valError;
-            return result;
-        }
-    }
-
     if (result.generated.empty()) {
         result.error = "No generated geometry was produced.";
         return result;
     }
 
-    result.preview.clear();
-    result.preview.reserve(previewPath.size());
-    for (const auto& pt : previewPath) {
-        result.preview.emplace_back(pt.x, pt.y, 0.0);
+    if (!buildPreviewContour(
+            contour,
+            std::clamp(sampleTol * 2.0, 0.002, 0.05),
+            result.preview,
+            error
+        )) {
+        result.error = error;
+        return result;
     }
     result.ok = true;
     return result;
