@@ -124,9 +124,11 @@ void expectClosedExactContour(
         if (!geo || geo->is<Part::GeomCircle>()) {
             continue;
         }
+        const auto* bounded = dynamic_cast<const Part::GeomBoundedCurve*>(geo.get());
+        ASSERT_NE(bounded, nullptr);
         ++segments;
-        const Base::Vector3d a = geo->getStartPoint();
-        const Base::Vector3d b = geo->getEndPoint();
+        const Base::Vector3d a = bounded->getStartPoint();
+        const Base::Vector3d b = bounded->getEndPoint();
         const int ia = clusterIndex(clusters, {a.x, a.y}, tol);
         const int ib = clusterIndex(clusters, {b.x, b.y}, tol);
         if (counts.size() < clusters.size()) {
@@ -150,11 +152,12 @@ bool curveHasEndpointAt(
     double tol = 1e-4
 )
 {
-    if (!curve) {
+    const auto* bounded = dynamic_cast<const Part::GeomBoundedCurve*>(curve);
+    if (!bounded) {
         return false;
     }
-    const Base::Vector3d s = curve->getStartPoint();
-    const Base::Vector3d e = curve->getEndPoint();
+    const Base::Vector3d s = bounded->getStartPoint();
+    const Base::Vector3d e = bounded->getEndPoint();
     return dist({s.x, s.y}, target) <= tol || dist({e.x, e.y}, target) <= tol;
 }
 
@@ -243,8 +246,9 @@ bool generatedContainsGuideLine(
         if (!geo || !geo->is<Part::GeomLineSegment>()) {
             continue;
         }
-        const Base::Vector3d s = geo->getStartPoint();
-        const Base::Vector3d e = geo->getEndPoint();
+        const auto* line = static_cast<const Part::GeomLineSegment*>(geo.get());
+        const Base::Vector3d s = line->getStartPoint();
+        const Base::Vector3d e = line->getEndPoint();
         const P ps {s.x, s.y};
         const P pe {e.x, e.y};
         const bool match = (dist(ps, a) <= tol && dist(pe, b) <= tol)
